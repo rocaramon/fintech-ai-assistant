@@ -32,3 +32,53 @@ This educational project uses synthetic MXN transactions, Java, Spring Boot, Spr
 6. Proceed to RAG only after the basic behavior is understood.
 
 No automated test run is claimed for the latest changes.
+
+## 2026-12-07 · Seguimiento de V1/V2 e incorporación de V3
+
+| Categoría | Evidencia y alcance |
+|---|---|
+| Observaciones | El desarrollador reportó que las últimas pruebas manuales de V1 y V2 y el seguimiento en V2 funcionaron. En ensayos anteriores observó argumentos incorrectos, inversión de NEWEST/OLDEST, confusión tipo/estado, respuestas vacías, IDs incorrectos y fallos intermitentes de contexto. |
+| Hipótesis | Una respuesta previa errónea podría condicionar turnos posteriores. El comportamiento intermitente por sí solo no demuestra contaminación entre historiales. Un ID existente tampoco demuestra que corresponda al filtro solicitado. |
+| Mitigaciones implementadas | V1/V2 describen los enums, validan la salida y contrastan IDs con el ledger seleccionado. V2 usa un historial por cuenta y conversación. V3 usa una ventana propia por conversación y relee las filas para resolver referencias. El advisor agrega los mensajes antes de validar la salida estructurada, así que también puede guardar respuestas vacías o inválidas. |
+| Soluciones validadas | En las últimas pruebas manuales reportadas, V2 resolvió el contexto de la conversación ensayada. Las pruebas HTTP con proveedor simulado comprueban la separación V2/V3, cuentas y conversaciones, los turnos inválidos y la invisibilidad de un ID ajeno. |
+| Validaciones pendientes | Medir frecuencia de errores por modelo y formulación. Repetir consultas ambiguas, filtros compuestos y conversaciones largas. Las pruebas de aislamiento verifican las entradas del modelo y el alcance de las herramientas, no la exactitud de toda respuesta futura. |
+
+### Experimentos de V3 con Ollama local
+
+- Con recuperación dejada enteramente a elección de Qwen, el modelo reconoció TX002 pero improvisó el significado de E001 y el plazo de aclaración. V3 recupera explícitamente para los temas reconocidos, vuelve a consultar los IDs de la cuenta e incluye los pasajes en el prompt. La generación de políticas usa esquema nativo y contrasta la fuente con los candidatos recuperados.
+- En otra ejecución, el modelo eligió TX047 como la compra rechazada más reciente. Para las referencias simples de última operación, V3 aplica los filtros y el orden en Java. En la conversación repetida con DEMO-001 se obtuvo TX002 → E001 → consultar el saldo disponible → hasta 10 días hábiles desde la documentación completa. Las fuentes fueron error-codes.md y dispute-process.md.
+- La consulta de comisión SPEI recuperó banking-fees.md. E999 y la tasa de un depósito a plazo quedaron sin respuesta documentada. TX999 devolvió una lista de IDs vacía. La misma referencia conversacional en otra cuenta, conversación o versión pidió aclaración.
+- El índice se construye al primer uso y puede reintentarse si falla. Una prueba con embeddings simulados comprueba la reutilización de los vectores y la coincidencia exacta de códigos. La similitud real se ejercitó con nomic-embed-text local. Queda pendiente medir precisión de recuperación sobre un conjunto más amplio de preguntas.
+- En una ejecución Qwen omitió la segunda compra en Costco y el retiro de efectivo de noviembre. Para preguntas simples de gasto, SpendingToolV3 expone solo comercio y mes, reutiliza getTransactionSummary y devuelve su resultado directamente. En el JAR final, Costco sumó **4222.93 MXN** (TX005 y TX050) y noviembre **2254.30 MXN** para DEMO-001 en el snapshot del 7 de diciembre de 2026.
+- Qwen también añadió consejos ausentes del texto al parafrasear un código. Para la consulta exacta con un único pasaje de códigos, V3 devuelve esa definición literalmente. Se repitieron los cuatro turnos con el JAR y Ollama locales. Las síntesis abiertas siguen requiriendo contraste con los documentos.
+- Verificación final con Java 21 y Maven: 15 pruebas aprobadas y JAR ejecutable. La política de límites se probó tanto con TX008 pendiente (700 MXN, 0 MXN de envíos completados ese día) como con TX023 completada (707.31 MXN por operación y en el acumulado de su día).
+
+
+### Ajuste de la progresión didáctica de V3
+
+La primera implementación de V3 agregó una clasificación manual de preguntas, lecturas directas del ledger y un flujo de memoria propio. Eso se apartó de la progresión de V1 a V2 y ocultó el ciclo de herramientas que este ejercicio busca enseñar. Se retiraron esos atajos. V3 ahora sigue el mismo patrón de V2 con `ChatClient`, `MessageChatMemoryAdvisor`, `BeanOutputConverter` y herramientas del ledger, agregando la búsqueda de políticas como otra herramienta. La memoria se crea de forma independiente para V3. La generación de documentos y la indexación con `SimpleVectorStore` siguen separadas para observar el flujo de RAG.
+
+
+## V4 · Evaluación repetible del flujo V3
+
+Se agregó `AssistantV3EvaluationTest`, opt-in con `-DrunEvals=true`. Incluye seis casos de RAG, código conocido y desconocido, consulta por ID, última compra rechazada y mezcla de ledger con política. Cada caso compara solo ID, un término factual y `requiresHumanReview`, e imprime la salida del modelo para facilitar el debugger. No forma parte de `mvn verify` regular. El resultado del modelo puede variar y un FAIL es evidencia para investigar, no prueba aislada de una regresión de código.
+
+La primera ejecución manual posterior a la alineación con V2 mostró que la comisión SPEI se respondió correctamente. Qwen no identificó TX002 en una consulta mixta ni en un seguimiento de memoria, y asignó un significado incorrecto a E001 cuando se le proporcionó TX002. Esos fallos motivan los casos de ledger más política de esta eval. La recuperación documental independiente sí funcionó. Pendiente ejecutar el conjunto opt-in y usar su salida como línea base antes de ajustar el prompt.
+
+### Primera línea base de V4
+
+El 7 de diciembre de 2026 se ejecutó `AssistantV3EvaluationTest` con el perfil Ollama, Qwen 2.5 7B y embeddings locales. Pasaron los seis casos: comisión SPEI, E001, E999 no documentado, TX002 por ID, última compra rechazada y pregunta mixta sobre TX002/E001. Una prueba manual poco antes había fallado en la consulta mixta. Esta diferencia confirma que el resultado del modelo puede variar entre ejecuciones. Se deben repetir las evals al ajustar el prompt y conservar las salidas de cada ejecución para comparar.
+
+## 2026-12-07 · V5 observabilidad de IA
+
+| Instrumentación | Procedencia | Alcance |
+|---|---|---|
+| HTTP, JVM y endpoint de métricas | Spring Boot Actuator + Micrometer | Incluye métricas disponibles a escala de aplicación. |
+| ChatClient, advisors, modelo, embeddings, VectorStore y herramientas | Observaciones nativas de Spring AI | Recogen duración y atributos definidos por cada observación. Se exportan como métricas/trazas al conectar Micrometer Tracing. |
+| Trace ID y correlación en logs | Spring Boot + Micrometer Tracing | Propagación por contexto. |
+| Tiempo/outcome del flujo completo y validación de structured output | Observación y contador añadidos en AssistantServiceV5 | Etiquetas finitas, sin accountId ni conversationId. |
+| Argumentos/respuestas de tools y prompts | No habilitados | Evita exponer datos financieros en logs o spans por defecto. |
+
+Actuator expone health y metrics. El exportador OTLP se configura para Jaeger local. Docker no está instalado en este entorno, así que el backend no se ejecutó aquí. El README incluye el comando independiente del contenedor y el flujo Postman → Jaeger.
+
+Pendiente verificar con el Ollama local las métricas token y la estructura exacta de los spans del camino mixto. El proveedor simulado permite verificar el endpoint V5, nombres de tools y métricas de validación, pero no representa la latencia ni la metadata de Ollama/Jaeger.

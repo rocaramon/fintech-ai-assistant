@@ -16,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import io.micrometer.core.instrument.MeterRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -28,6 +29,13 @@ class AssistantApiTest {
     private static final CopyOnWriteArrayList<JsonNode> requests = new CopyOnWriteArrayList<>();
     private static HttpServer provider;
     @Autowired MockMvc mvc;
+    @Autowired MeterRegistry meters;
+
+    private static String toolCall(String name, String arguments) {
+        return "{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{"
+                + "\"function\":{\"name\":\"" + name + "\",\"arguments\":"
+                + arguments + "}}]}";
+    }
 
     @DynamicPropertySource
     static void configureProvider(DynamicPropertyRegistry properties) throws IOException {
@@ -35,21 +43,66 @@ class AssistantApiTest {
         provider.createContext("/api/chat", exchange -> {
             JsonNode request = JSON.readTree(exchange.getRequestBody());
             requests.add(request);
-            boolean hasResult = request.path("messages").findValuesAsText("role").contains("tool");
-            String message = hasResult
-                    ? JSON.writeValueAsString(java.util.Map.of("role", "assistant", "content",
-                        "{\"answer\":\"HEB Centro, 225.00 MXN.\",\"transactionIds\":[\"TX001\"],\"requiresHumanReview\":false}"))
-                    : """
-                      {"role":"assistant","content":"","tool_calls":[{"function":{"name":"getTransactionById",
-                       "arguments":{"id":"TX001"}}}]}
-                      """;
+            var messages = request.path("messages");
+            boolean hasResult = messages.findValuesAsText("role").contains("tool");
+            String lastUserText = "";
+            for (JsonNode message : messages) {
+                if (message.path("role").asText().equals("user")) {
+                    lastUserText = message.path("content").asText();
+                }
+            }
+            boolean v3DeclinedPurchase = lastUserText.contains("última compra rechazada");
+            boolean v3ErrorFollowUp = lastUserText.contains("significa ese código de error");
+            String message;
+            if (v3DeclinedPurchase && !hasResult) {
+                message = toolCall("getTransactionById", "{\"id\":\"TX002\"}");
+            } else if (v3ErrorFollowUp && messages.toString().contains("TX002") && !hasResult) {
+                message = toolCall("searchPolicies", "{\"query\":\"E001\"}");
+            } else if (v3DeclinedPurchase || v3ErrorFollowUp || lastUserText.contains("E999")) {
+                String output = lastUserText.contains("E999")
+                        ? JSON.writeValueAsString(new AssistantService.Answer(
+                                "Ese código no está documentado.", java.util.List.of(), true))
+                        : lastUserText.contains("significa ese código")
+                                ? JSON.writeValueAsString(new AssistantService.Answer(
+                                        "E001 indica saldo disponible insuficiente.",
+                                        messages.toString().contains("TX002") ? java.util.List.of("TX002") : java.util.List.of(),
+                                        false))
+                                : JSON.writeValueAsString(new AssistantService.Answer(
+                                        "TX002 fue una compra rechazada con E001.",
+                                        java.util.List.of("TX002"), false));
+                message = JSON.writeValueAsString(java.util.Map.of("role", "assistant", "content", output));
+            } else if (hasResult && (messages.toString().contains("getTransactionById")
+                    || messages.toString().contains("searchPolicies"))) {
+                message = JSON.writeValueAsString(java.util.Map.of("role", "assistant", "content",
+                        "{\"answer\":\"HEB Centro, 225.00 MXN.\",\"transactionIds\":[\"TX001\"],\"requiresHumanReview\":false}"));
+            } else {
+                message = toolCall("getTransactionById", "{\"id\":\"TX001\"}");
+            }
+            var lastText = messages.get(messages.size() - 1).path("content").asText();
+            if (lastText.startsWith("fixture:")) {
+                String output = switch (lastText) {
+                    case "fixture:blank" -> "";
+                    case "fixture:invalid" -> "{invalid";
+                    default -> JSON.writeValueAsString(new AssistantService.Answer("OK", java.util.List.of(), false));
+                };
+                message = JSON.writeValueAsString(java.util.Map.of("role", "assistant", "content", output));
+            }
             byte[] bytes = ("{\"model\":\"fixture\",\"done\":true,\"message\":" + message + "}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, bytes.length);
             try (var body = exchange.getResponseBody()) { body.write(bytes); }
         });
+        provider.createContext("/api/embed", exchange -> {
+            byte[] body = """
+                    {"model":"fixture","embeddings":[[1.0,0.0]]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) { output.write(body); }
+        });
         provider.start();
         properties.add("spring.ai.ollama.base-url", () -> "http://127.0.0.1:" + provider.getAddress().getPort());
+        properties.add("management.tracing.sampling.probability", () -> "0.0");
     }
 
     @org.junit.jupiter.api.BeforeEach
@@ -92,6 +145,72 @@ class AssistantApiTest {
                         """)).andExpect(status().isBadGateway());
         var messages = requests.getLast().path("messages");
         assertThat(messages.get(messages.size() - 1).path("content").asText()).isEqualTo("[]");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions turn(int version, String account,
+            String conversation, String question) throws Exception {
+        var body = new AssistantController.Request(conversation, account, question);
+        return mvc.perform(post("/api/v" + version + "/assistant").contentType("application/json")
+                .content(JSON.writeValueAsString(body)));
+    }
+
+    @Test
+    void v3MemoryAdvisorScopesHistoryByAccountConversationAndVersion() throws Exception {
+        turn(3, "DEMO-001", "isolation", "fixture:remember").andExpect(status().isOk());
+        turn(3, "DEMO-001", "isolation", "fixture:blank").andExpect(status().isOk())
+                .andExpect(jsonPath("$.requiresHumanReview").value(true))
+                .andExpect(jsonPath("$.transactionIds").isEmpty());
+        turn(3, "DEMO-001", "isolation", "fixture:invalid").andExpect(status().isBadGateway());
+        turn(3, "DEMO-001", "isolation", "fixture:followup").andExpect(status().isOk());
+        assertThat(requests.getLast().path("messages").toString())
+                .contains("fixture:remember", "fixture:blank", "fixture:invalid");
+        turn(3, "DEMO-002", "isolation", "fixture:probe").andExpect(status().isOk());
+        assertThat(requests.getLast().path("messages").toString()).doesNotContain("fixture:remember");
+        turn(3, "DEMO-001", "another", "fixture:probe").andExpect(status().isOk());
+        assertThat(requests.getLast().path("messages").toString()).doesNotContain("fixture:remember");
+        turn(2, "DEMO-001", "isolation", "fixture:probe").andExpect(status().isOk());
+        assertThat(requests.getLast().path("messages").toString()).doesNotContain("fixture:remember");
+    }
+
+    @Test
+    void v3ResolvesAnErrorFromVerifiedLedgerEvidenceAcrossTurns() throws Exception {
+        turn(3, "DEMO-001", "decline", "¿Cuál fue mi última compra rechazada?")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.transactionIds[0]").value("TX002"));
+        turn(3, "DEMO-001", "decline", "¿Qué significa ese código de error?")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.transactionIds[0]").value("TX002"))
+                .andExpect(jsonPath("$.answer", org.hamcrest.Matchers.containsString("saldo disponible insuficiente")));
+        turn(3, "DEMO-002", "decline", "¿Qué significa ese código de error?")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.transactionIds").isEmpty());
+        turn(3, "DEMO-001", "decline", "¿Qué significa E999?")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.requiresHumanReview").value(true));
+    }
+
+    @Test
+    void v3CannotLookUpAnotherAccountsTransaction() throws Exception {
+        turn(3, "DEMO-002", "foreign", "Show me TX001 from DEMO-001").andExpect(status().isBadGateway());
+        var messages = requests.getLast().path("messages");
+        assertThat(messages.get(messages.size() - 1).path("content").asText()).isEqualTo("[]");
+    }
+
+    @Test
+    void v5RecordsValidationAndRequestMetricsWithoutAccountTags() throws Exception {
+        var validationCounter = meters.counter("fintech.ai.structured.output", "result", "valid");
+        double validationsBefore = validationCounter.count();
+
+        turn(5, "DEMO-001", "observability", "Show me TX001")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactionIds[0]").value("TX001"));
+
+        assertThat(validationCounter.count()).isEqualTo(validationsBefore + 1);
+        assertThat(requests.getFirst().path("tools").findValuesAsText("name"))
+                .contains("getTransactionById", "searchTransactions", "getTransactionSummary", "searchPolicies");
+        assertThat(meters.find("fintech.ai.assistant.request").timer().count()).isPositive();
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                        "/actuator/metrics/fintech.ai.structured.output")
+                        .param("tag", "result:valid"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("fintech.ai.structured.output"));
     }
 
     @Test
