@@ -2,6 +2,7 @@ package dev.fintech.assistant;
 
 import java.util.List;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -29,9 +30,22 @@ public class AssistantService {
                 Report observed error codes and statuses. If the cause or a safe course of action cannot be
                 established from the ledger, explain the uncertainty and set requiresHumanReview to true.
                 Never authorize retries, execute operations, or claim access to prior turns.
+                This endpoint has no conversation history. If a follow-up lacks the information needed to identify
+                the intended query, ask a clarifying question without calling tools. Do not guess missing context.
+                For clarification requests, return a nonempty answer, an empty transactionIds list and
+                requiresHumanReview=false. Always return valid JSON matching the requested output format.
+                Never return an empty response.
                 """.formatted(tools.asOf);
-        Answer result = client.prompt().system(instructions).user(question)
-                .tools(tools).call().entity(Answer.class);
+        // Structured output: explicitly request the same schema and inspect the text before conversion.
+        var converter = new BeanOutputConverter<>(Answer.class);
+        String raw = client.prompt().system(instructions + "\n" + converter.getFormat()).user(question)
+                .tools(tools).call().content();
+        // A blank model response is not evidence of any account activity.
+        if (raw == null || raw.isBlank()) {
+            return new Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
+                    java.util.List.of(), true);
+        }
+        Answer result = converter.convert(raw);
         if (result == null || result.answer() == null || result.answer().isBlank()
                 || result.requiresHumanReview() == null || result.transactionIds() == null
                 || result.transactionIds().stream().anyMatch(id -> tools.getTransactionById(id).isEmpty())) {
