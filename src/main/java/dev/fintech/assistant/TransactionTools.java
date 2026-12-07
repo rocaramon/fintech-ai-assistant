@@ -26,8 +26,19 @@ public class TransactionTools {
     public enum Group { ALL, MONTH, CATEGORY, MERCHANT, TYPE, STATUS }
     public record Filter(@ToolParam(required = false) String merchant,
                          @ToolParam(required = false) String category,
-                         @ToolParam(required = false) Transaction.Type type,
-                         @ToolParam(required = false) Transaction.Status status,
+                         @ToolParam(description = """
+                                 Transaction operation type.
+                                 Allowed values: PURCHASE, SPEI_SENT, SPEI_RECEIVED,
+                                 REFUND, ATM_WITHDRAWAL, DEPOSIT.
+                                 Never use COMPLETED, PENDING or DECLINED as a type.
+                                 """, required = false)
+                         Transaction.Type type,
+                         @ToolParam(description = """
+                                 Transaction processing status.
+                                 Allowed values: COMPLETED, PENDING, DECLINED.
+                                 COMPLETED is a status, not a transaction type.
+                                 """, required = false)
+                         Transaction.Status status,
                          @ToolParam(required = false) LocalDate fromDate,
                          @ToolParam(required = false) LocalDate toDate,
                          @ToolParam(required = false) BigDecimal minAmount,
