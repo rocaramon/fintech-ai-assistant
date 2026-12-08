@@ -18,20 +18,79 @@ Java owns account selection, transaction search, arithmetic and response validat
 
 ## Learning path
 
-Five chapters, six implementations accessible through REST, and two evaluation suites. Chapter numbers indicate the learning sequence; version identifiers in endpoint paths are retained to compare implementations. V4 and V4.1 are historical evaluation milestone labels, not API versions.
+Start with the [quick start](#quick-start) and use demo account `DEMO-001`. The five chapters follow one support question from the ledger to the final answer.
 
-| Chapter and concept | Java implementation | POST endpoint or Maven command | What you learn |
-|---|---|---|---|
-| [01 · Tool Calling & Structured Output](docs/tutorial/01-tool-calling.md) | [`ToolCallingService`](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) | `/api/v1/assistant` | Connect an LLM to Java tools and validate structured output. |
-| [02 · Conversational Memory](docs/tutorial/02-chat-memory.md) | [`MemoryService`](src/main/java/dev/fintech/assistant/memory/MemoryService.java) | `/api/v2/assistant` | Maintain isolated conversational context. |
-| [03 · RAG: manual retrieval](docs/tutorial/03-rag.md) | [`ManualRagService`](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `/api/v3/assistant` | Retrieve policy passages explicitly before calling the LLM. |
-| [03 · RAG: Advisor](docs/tutorial/03-rag.md) | [`AdvisorRagService`](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `/api/v3.1/assistant` | Delegate retrieval and augmentation to a Spring AI Advisor. |
-| [03 · RAG: tool-based retrieval](docs/tutorial/03-rag.md) | [`ToolBasedRagService`](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `/api/v3.2/assistant` | Let the LLM request policy retrieval as a tool. |
-| [04 · Deterministic Evaluation](docs/tutorial/04-ai-evaluation.md) | [`DeterministicEvaluationTest`](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java) | `mvn -Dtest=DeterministicEvaluationTest -DrunEvals=true test` | Check expected answers, evidence and review flags with rules. |
-| [04 · Hybrid Evaluation / LLM-as-a-Judge](docs/tutorial/04-ai-evaluation.md) | [`HybridEvaluationTest`](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java) | `mvn -Dtest=HybridEvaluationTest -DrunEvals=true test` | Combine deterministic checks with semantic judgment. |
-| [05 · AI Observability](docs/tutorial/05-observability.md) | [`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) | `/api/v5/assistant` | Inspect metrics, traces and model/tool interactions. |
+### 1. [Tool calling and structured output](docs/tutorial/01-tool-calling.md)
 
-Every chapter includes a motivating problem, concepts, diagrams, implementation links, runnable exercises, debugging guidance and limitations.
+**What happened to TX002?**
+
+Ask about the transaction and inspect the Java tool call. Compare its result with the final JSON. The ledger records a declined Amazon purchase for 980.90 MXN. Identify which facts the tool supplies and which response fields the service validates.
+
+| Java | POST |
+|---|---|
+| [`ToolCallingService`](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) | `/api/v1/assistant` |
+
+> Now ask “And how much was it?” The tool can look up an amount once it knows which transaction to fetch. Chapter 2 adds the memory that lets the assistant connect this follow-up to TX002.
+
+### 2. [Conversational memory](docs/tutorial/02-chat-memory.md)
+
+**Can the assistant resolve “that purchase”?**
+
+On the memory endpoint, ask about TX002, then ask “Which merchant was that purchase from?” Repeat only the second question with a different `conversationId`. Inspect the messages sent to the model in each case and identify the turn that supplies the missing reference.
+
+| Java | POST |
+|---|---|
+| [`MemoryService`](src/main/java/dev/fintech/assistant/memory/MemoryService.java) | `/api/v2/assistant` |
+
+> You can now identify the purchase the user means and read `E001` in its record. Where does the explanation of that code come from? In chapter 3 you will retrieve the bank policy that defines it.
+
+### 3. [Policy retrieval with RAG](docs/tutorial/03-rag.md)
+
+**What does error E001 on TX002 mean?**
+
+Ask all three implementations the same question. Follow the policy passage from the index to the model. In manual RAG, find where Java adds it to the prompt. In advisor RAG, follow the search performed by `QuestionAnswerAdvisor`. In tool-based RAG, watch whether the model requests `searchPolicies`. Identify the evidence for the declined purchase and the evidence for the meaning of the code.
+
+| Java | POST |
+|---|---|
+| [`ManualRagService`](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `/api/v3/assistant` |
+| [`AdvisorRagService`](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `/api/v3.1/assistant` |
+| [`ToolBasedRagService`](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `/api/v3.2/assistant` |
+
+> Even with the right policy in context, the model can cite TX002 and get the amount wrong. In chapter 4 you will compare the answer with a reference and see which errors each evaluation catches.
+
+### 4. [Evaluating answers](docs/tutorial/04-ai-evaluation.md)
+
+**Would you catch an incorrect amount?**
+
+Open the “latest declined purchase” case in `EvaluationDataset`. Imagine the answer cites TX002 and returns the expected review flag, but says “150 MXN.” Read the rules and predict the verdict before running the suites. The deterministic check for this case tests the ID and review flag. The hybrid judge also receives the reference with the correct amount. Each suite generates its own candidate answer.
+
+The six REST paths retain their version identifiers. V4 and V4.1 are historical labels for the two evaluation stages in chapter 4. Both run through Maven.
+
+**[DeterministicEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java)**
+
+```bash
+mvn -Dtest=DeterministicEvaluationTest \
+    -DrunEvals=true test
+```
+
+**[HybridEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java)**
+
+```bash
+mvn -Dtest=HybridEvaluationTest \
+    -DrunEvals=true test
+```
+
+> If the evaluation expected TX002 and the assistant returned an empty list, did it request the wrong filter or misread the result? In chapter 5 you will follow a request in Jaeger to tell those explanations apart.
+
+### 5. [AI observability](docs/tutorial/05-observability.md)
+
+**Where did the answer lose track of the evidence?**
+
+Ask “What was my latest declined purchase?” on the instrumented endpoint. Using synthetic data and the tutorial’s development profile, open the trace in Jaeger. Check whether the model requested purchases with status `DECLINED`, sort order `NEWEST` and a limit of 1. Follow the tool result through to the final answer. If the amount or ID differs, identify the first step where you can observe the discrepancy.
+
+| Java | POST |
+|---|---|
+| [`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) | `/api/v5/assistant` |
 
 ## Repository structure
 
