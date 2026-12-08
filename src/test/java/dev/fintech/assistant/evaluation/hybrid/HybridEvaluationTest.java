@@ -1,5 +1,10 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.evaluation.hybrid;
 
+import dev.fintech.assistant.evaluation.EvaluationDataset;
+import dev.fintech.assistant.rag.ToolBasedRagService;
+import dev.fintech.assistant.shared.knowledge.PolicySearch;
+import dev.fintech.assistant.shared.ledger.DemoLedger;
+import dev.fintech.assistant.shared.model.Answer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -9,15 +14,16 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("ollama")
 @EnabledIfSystemProperty(named = "runEvals", matches = "true")
-class AssistantV3HybridEvaluationTest {
-    @Autowired AssistantServiceV3 assistant;
+class HybridEvaluationTest {
+    @Autowired ToolBasedRagService assistant;
     @Autowired DemoLedger ledger;
-    @Autowired PolicySearchV3 policies;
+    @Autowired PolicySearch policies;
     @Autowired ChatClient.Builder builder;
 
     @Test
@@ -27,7 +33,7 @@ class AssistantV3HybridEvaluationTest {
         var failures = new ArrayList<String>();
         int rulesPassed = 0, semanticPassed = 0, hybridPassed = 0, errors = 0;
         for (var eval : cases) {
-            AssistantService.Answer answer;
+            Answer answer;
             try {
                 answer = assistant.ask(eval.question(), ledger.forAccount(eval.accountId()).orElseThrow(),
                         eval.accountId() + ":v4.1-" + UUID.randomUUID(), policies);

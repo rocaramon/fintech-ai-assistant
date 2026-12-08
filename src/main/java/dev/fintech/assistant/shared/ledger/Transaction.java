@@ -1,4 +1,4 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.shared.ledger;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

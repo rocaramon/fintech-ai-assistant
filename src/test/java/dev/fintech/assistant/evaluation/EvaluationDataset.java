@@ -1,13 +1,13 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.evaluation;
 
 import java.util.List;
 
-final class EvaluationDataset {
-    record Case(String name, String accountId, String question,
+public final class EvaluationDataset {
+    public record Case(String name, String accountId, String question,
                 String expectedTransactionId, String expectedAnswerTerm,
                 Boolean expectedHumanReview, String reference) {}
 
-    static List<Case> cases() {
+    public static List<Case> cases() {
         return List.of(
                 // V4: valida el fragmento 5 MXN y review; no verifica el significado ni la gratuidad de recibir SPEI.
                 // V4.1: el juez compara el texto con reference; Java valida IDs exactos y review.

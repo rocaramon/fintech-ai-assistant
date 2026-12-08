@@ -1,15 +1,17 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.unit;
 
+import dev.fintech.assistant.shared.knowledge.PolicySearch;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
-class PolicySearchV3Test {
+class PolicySearchTest {
     @Test
     void retriesFailedIndexAndEmbedsEachPolicyChunkOnlyOnceAfterSuccess() {
         var embeddings = mock(EmbeddingModel.class);
@@ -17,7 +19,7 @@ class PolicySearchV3Test {
         when(embeddings.embed(any(Document.class))).thenThrow(new IllegalStateException("offline"))
                 .thenReturn(vector);
         when(embeddings.embed(anyString())).thenReturn(vector);
-        var policies = new PolicySearchV3(embeddings);
+        var policies = new PolicySearch(embeddings);
 
         assertThatThrownBy(() -> policies.searchPolicies("E001")).hasMessage("offline");
         assertThat(policies.searchPolicies("E001")).singleElement().satisfies(p -> {

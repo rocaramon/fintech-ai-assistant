@@ -1,4 +1,4 @@
-# 2. Conversational Memory (V2)
+# 2. Conversational Memory
 
 [Home](../../README.md) | [Español](02-chat-memory.es.md)
 
@@ -8,7 +8,7 @@ A follow-up such as "How much did I spend on that purchase?" needs the previous 
 ![Account-scoped conversation memory](../diagrams/v2-chat-memory.svg)
 
 ## Implementation
-[AssistantControllerV2.java](../../src/main/java/dev/fintech/assistant/AssistantControllerV2.java) builds a memory key from accountId + ":" + conversationId. [AssistantServiceV2.java](../../src/main/java/dev/fintech/assistant/AssistantServiceV2.java) uses MessageWindowChatMemory with at most 20 messages and MessageChatMemoryAdvisor. The service instructs the model to use history for resolving references and tools to verify facts.
+[AssistantController.java](../../src/main/java/dev/fintech/assistant/api/AssistantController.java) builds a memory key from accountId + ":" + conversationId. [MemoryService.java](../../src/main/java/dev/fintech/assistant/memory/MemoryService.java) uses MessageWindowChatMemory with at most 20 messages and MessageChatMemoryAdvisor. The service instructs the model to use history for resolving references and tools to verify facts.
 
 ```java
 MessageWindowChatMemory.builder().maxMessages(20).build();
@@ -37,10 +37,10 @@ curl -sS -X POST http://localhost:8080/api/v2/assistant \
 The assistant should ask for clarification, rather than assume the previous conversation. Repeat with DEMO-002 and the original conversationId to explore account separation. Model behavior can vary.
 
 ## Debug
-Inspect memoryId in AssistantControllerV2 and the advisor configuration in AssistantServiceV2.ask. Compare the message history for two conversation keys and watch the transaction tool revalidate the facts.
+Inspect AssistantController.memoryId and the advisor configuration in MemoryService.ask. Compare the message history for two conversation keys and watch the transaction tool revalidate the facts.
 
 ## Limits and next step
-Memory is transient and scoped by the supplied identifiers, not authenticated identities. The advisor may store model output before application validation. Conversation history cannot supply new banking policies; V3 introduces retrieval from documents.
+Memory is transient and scoped by the supplied identifiers, not authenticated identities. The advisor may store model output before application validation. Conversation history cannot supply new banking policies; the RAG chapter introduces retrieval from documents.
 
 [Spring AI chat memory](https://docs.spring.io/spring-ai/reference/1.1/api/chat-memory.html)
 

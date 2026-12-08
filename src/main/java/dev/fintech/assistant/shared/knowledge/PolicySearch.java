@@ -1,4 +1,4 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.shared.knowledge;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,17 +16,17 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
 
 @Component
-class PolicySearchV3 {
+public class PolicySearch {
     private static final Pattern CODE = Pattern.compile("(?i)\\bE[0-9]+\\b");
     private final EmbeddingModel embeddings;
     private SimpleVectorStore index;
 
-    PolicySearchV3(EmbeddingModel embeddings) {
+    public PolicySearch(EmbeddingModel embeddings) {
         this.embeddings = embeddings;
     }
 
     // Publish only a complete index. A failed first load can be retried.
-    synchronized SimpleVectorStore index() {
+    public synchronized SimpleVectorStore index() {
         if (index != null) return index;
         var chunks = new ArrayList<Document>();
         try {
@@ -48,7 +48,7 @@ class PolicySearchV3 {
         return index;
     }
 
-    record Passage(String source, String text) {}
+    public record Passage(String source, String text) {}
 
     @Tool(description = """
             Search fictional bank policies. Use a short Spanish topic, or the exact error code from
@@ -59,7 +59,7 @@ class PolicySearchV3 {
         return retrieve(query);
     }
 
-    List<Passage> retrieve(String query) {
+    public List<Passage> retrieve(String query) {
         var codes = CODE.matcher(query).results().map(m -> m.group().toUpperCase(java.util.Locale.ROOT)).toList();
         var request = SearchRequest.builder().query(query).topK(codes.isEmpty() ? 3 : 10)
                 .similarityThreshold(codes.isEmpty() ? 0.45 : 0).build();

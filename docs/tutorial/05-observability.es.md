@@ -1,4 +1,4 @@
-# 5. Observabilidad de IA (V5)
+# 5. Observabilidad de IA
 
 [Inicio](../../README.es.md) | [English](05-observability.md)
 
@@ -7,7 +7,7 @@ La evaluación indica que una respuesta falló; las trazas ayudan a localizar d�
 
 ![Arquitectura de telemetría](../diagrams/v5-observability.svg)
 ## Implementación
-[AssistantControllerV5.java](../../src/main/java/dev/fintech/assistant/AssistantControllerV5.java) y [AssistantServiceV5.java](../../src/main/java/dev/fintech/assistant/AssistantServiceV5.java) conservan el flujo tool-based con memoria independiente. El servicio usa ObservationRegistry para duración/resultado y MeterRegistry para contadores de salida estructurada. Spring AI instrumenta ChatClient, advisors, modelo, embeddings, vector stores y herramientas. Los beans compartidos pueden agregar métricas de varias versiones.
+[AssistantController.java](../../src/main/java/dev/fintech/assistant/api/AssistantController.java) y [ObservabilityService.java](../../src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) conservan el flujo tool-based con memoria independiente. El servicio usa ObservationRegistry para duración/resultado y MeterRegistry para contadores de salida estructurada. Spring AI instrumenta ChatClient, advisors, modelo, embeddings, vector stores y herramientas. Los beans compartidos pueden agregar métricas de varios endpoints.
 
 ## Práctica: métricas y Jaeger
 Inicia Jaeger con Docker:

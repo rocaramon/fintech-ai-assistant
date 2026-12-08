@@ -6,7 +6,7 @@
 
 ![Java 21](https://img.shields.io/badge/Java-21-2563eb) ![Spring Boot 3.5.16](https://img.shields.io/badge/Spring%20Boot-3.5.16-16a34a) ![Spring AI 1.1.8](https://img.shields.io/badge/Spring%20AI-1.1.8-16a34a) ![Ollama](https://img.shields.io/badge/LLM-Ollama-475569) ![Jaeger](https://img.shields.io/badge/Tracing-Jaeger-7c3aed)
 
-Aprende a conectar un LLM con lógica de negocio Java, añadir memoria conversacional, comparar tres enfoques de RAG, evaluar respuestas e investigar fallos con trazas. Cada versión conserva una etapa del aprendizaje.
+Aprende a conectar un LLM con lógica de negocio Java, añadir memoria conversacional, comparar tres enfoques de RAG, evaluar respuestas e investigar fallos con trazas. Cada capítulo retoma lo aprendido en el ejercicio anterior.
 
 La demo es un asistente financiero de solo lectura sobre 60 transacciones sintéticas en MXN de dos cuentas ficticias (DEMO-001 y DEMO-002). No ejecuta operaciones financieras. Está dirigido a desarrolladores con experiencia en Java y Spring Boot, no a banca productiva.
 
@@ -18,15 +18,39 @@ Java controla la selección de cuenta, búsqueda de transacciones, aritmética y
 
 ## Ruta de aprendizaje
 
-| Capítulo | Versiones | Qué aprenderás |
-|---|---|---|
-| [1. Tool Calling y salida estructurada](docs/tutorial/01-tool-calling.es.md) | V1 | Conectar modelos con métodos Java y validar JSON |
-| [2. Memoria conversacional](docs/tutorial/02-chat-memory.es.md) | V2 | Aislar contexto y resolver referencias |
-| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.es.md) | V3 / V3.1 / V3.2 | Indexar documentos y comparar recuperación |
-| [4. Evaluación de IA](docs/tutorial/04-ai-evaluation.es.md) | V4 / V4.1 | Comparar reglas exactas y juicio semántico |
-| [5. Observabilidad de IA](docs/tutorial/05-observability.es.md) | V5 | Inspeccionar métricas, spans, argumentos y resultados |
+| Capítulo | Concepto | Clase Java | Endpoint o comando |
+|---|---|---|---|
+| [1. Tool Calling y salida estructurada](docs/tutorial/01-tool-calling.es.md) | Conectar modelos con métodos Java y validar JSON | [ToolCallingService](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) | `POST /api/v1/assistant` |
+| [2. Memoria conversacional](docs/tutorial/02-chat-memory.es.md) | Aislar contexto y resolver referencias | [MemoryService](src/main/java/dev/fintech/assistant/memory/MemoryService.java) | `POST /api/v2/assistant` |
+| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.es.md) | Recuperación explícita en Java | [ManualRagService](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `POST /api/v3/assistant` |
+| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.es.md) | Recuperación con QuestionAnswerAdvisor | [AdvisorRagService](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `POST /api/v3.1/assistant` |
+| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.es.md) | Recuperación mediante herramientas | [ToolBasedRagService](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `POST /api/v3.2/assistant` |
+| [4. Evaluación de IA](docs/tutorial/04-ai-evaluation.es.md) | Reglas deterministas | [DeterministicEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java) | `mvn -Dtest=DeterministicEvaluationTest -DrunEvals=true test` |
+| [4. Evaluación de IA](docs/tutorial/04-ai-evaluation.es.md) | Evaluación híbrida con un juez LLM | [HybridEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java) | `mvn -Dtest=HybridEvaluationTest -DrunEvals=true test` |
+| [5. Observabilidad de IA](docs/tutorial/05-observability.es.md) | Inspeccionar métricas, spans, argumentos y resultados | [ObservabilityService](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) | `POST /api/v5/assistant` |
+
+La numeración de los capítulos sigue el aprendizaje. Las rutas REST conservan sus versiones originales. V4 y V4.1 identifican las etapas históricas de evaluación, ejecutadas con Maven y sin endpoint propio.
 
 Cada capítulo incluye el problema, conceptos, diagrama, enlaces al código, ejercicios ejecutables, depuración y limitaciones.
+
+## Estructura del proyecto
+
+```text
+src/
+├── main/java/dev/fintech/assistant/
+│   ├── FintechApplication.java
+│   ├── api/                  AssistantController, AssistantRequest
+│   ├── toolcalling/          ToolCallingService
+│   ├── memory/               MemoryService
+│   ├── rag/                  ManualRagService, AdvisorRagService, ToolBasedRagService
+│   ├── observability/        ObservabilityService
+│   └── shared/               model/, ledger/, knowledge/
+├── main/resources/knowledge/
+└── test/java/dev/fintech/assistant/
+    ├── unit/
+    ├── integration/
+    └── evaluation/           EvaluationDataset, deterministic/, hybrid/
+```
 
 ## Inicio rápido
 
@@ -72,8 +96,8 @@ Consulta el [capítulo RAG](docs/tutorial/03-rag.es.md) para estudiar el índice
 
 ```bash
 mvn verify
-mvn -Dtest=AssistantV3EvaluationTest -DrunEvals=true test
-mvn -Dtest=AssistantV3HybridEvaluationTest -DrunEvals=true test
+mvn -Dtest=DeterministicEvaluationTest -DrunEvals=true test
+mvn -Dtest=HybridEvaluationTest -DrunEvals=true test
 ```
 
 El primer comando ejecuta pruebas convencionales con un proveedor simulado; los otros dos requieren Ollama y los modelos descargados. Cada suite genera sus propias respuestas. Una ejecución registrada obtuvo 5 de 6 casos aprobados en ambas suites, con un fallo intermitente en la última compra rechazada. Ejecuciones posteriores pasaron; no se confirmó la causa raíz original. Los capítulos de evaluación y observabilidad explican el caso y cómo investigarlo.

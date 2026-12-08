@@ -1,31 +1,21 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.toolcalling;
 
+import dev.fintech.assistant.shared.ledger.TransactionTools;
+import dev.fintech.assistant.shared.model.Answer;
+import java.util.List;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.stereotype.Service;
 
 @Service
-public class AssistantServiceV2 {
-
+public class ToolCallingService {
     private final ChatClient client;
 
-    public AssistantServiceV2(ChatClient.Builder builder) {
-        // MEMORY 1: Keep up to 20 messages per conversation in RAM.
-        ChatMemory memory = MessageWindowChatMemory.builder()
-                .maxMessages(20)
-                .build();
-
-        // MEMORY 2: The advisor loads prior messages and saves new ones.
-        // Clone the builder so V1 remains stateless.
-        this.client = builder.clone()
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
-                .build();
+    public ToolCallingService(ChatClient.Builder builder) {
+        this.client = builder.build();
     }
 
-    public AssistantService.Answer ask(String question, TransactionTools tools, String memoryId) {
+    public Answer ask(String question, TransactionTools tools) {
         String instructions = """
                 You are a read-only assistant for one selected demo MXN account. All tools operate within this account. Answer in the user's language.
                 The ledger snapshot date in Monterrey is %s. Use it for relative dates.
@@ -39,27 +29,23 @@ public class AssistantServiceV2 {
                 Report only transaction IDs supporting the answer. If no matches, say so and use an empty list.
                 Report observed error codes and statuses. If the cause or a safe course of action cannot be
                 established from the ledger, explain the uncertainty and set requiresHumanReview to true.
-                Use prior conversation messages to resolve follow-up questions, but always use tools to verify current account facts.
-                If the question lacks context even after considering the conversation history, ask a clarifying
-                question without calling tools. Do not guess missing context.
-                Never authorize retries or execute operations.
+                Never authorize retries, execute operations, or claim access to prior turns.
+                This endpoint has no conversation history. If a follow-up lacks the information needed to identify
+                the intended query, ask a clarifying question without calling tools. Do not guess missing context.
                 For clarification requests, return a nonempty answer, an empty transactionIds list and
                 requiresHumanReview=false. Always return valid JSON matching the requested output format.
                 Never return an empty response.
-                """.formatted(tools.asOf);
+                """.formatted(tools.asOf());
         // Structured output: explicitly request the same schema and inspect the text before conversion.
-        var converter = new BeanOutputConverter<>(AssistantService.Answer.class);
+        var converter = new BeanOutputConverter<>(Answer.class);
         String raw = client.prompt().system(instructions + "\n" + converter.getFormat()).user(question)
-                .tools(tools)
-                // MEMORY 3: Choose the history belonging to this account and conversation.
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, memoryId))
-                .call().content();
+                .tools(tools).call().content();
         // A blank model response is not evidence of any account activity.
         if (raw == null || raw.isBlank()) {
-            return new AssistantService.Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
-                    java.util.List.of(), true);
+            return new Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
+                    List.of(), true);
         }
-        AssistantService.Answer result = converter.convert(raw);
+        Answer result = converter.convert(raw);
         if (result == null || result.answer() == null || result.answer().isBlank()
                 || result.requiresHumanReview() == null || result.transactionIds() == null
                 || result.transactionIds().stream().anyMatch(id -> tools.getTransactionById(id).isEmpty())) {

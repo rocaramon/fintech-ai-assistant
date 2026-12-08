@@ -1,4 +1,4 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.shared.ledger;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,11 +15,15 @@ import org.springframework.ai.tool.annotation.ToolParam;
 
 public class TransactionTools {
     private final List<Transaction> ledger;
-    final LocalDate asOf;
+    private final LocalDate asOf;
 
     TransactionTools(LocalDate asOf, List<Transaction> ledger) {
         this.asOf = asOf;
         this.ledger = List.copyOf(ledger);
+    }
+
+    public LocalDate asOf() {
+        return asOf;
     }
 
     public enum Sort { NEWEST, OLDEST, HIGHEST_AMOUNT, LOWEST_AMOUNT }

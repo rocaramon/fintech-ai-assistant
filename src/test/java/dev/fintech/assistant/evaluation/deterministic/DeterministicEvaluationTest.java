@@ -1,25 +1,31 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.evaluation.deterministic;
 
+import dev.fintech.assistant.evaluation.EvaluationDataset.Case;
+import dev.fintech.assistant.evaluation.EvaluationDataset;
+import dev.fintech.assistant.rag.ToolBasedRagService;
+import dev.fintech.assistant.shared.knowledge.PolicySearch;
+import dev.fintech.assistant.shared.ledger.DemoLedger;
+import dev.fintech.assistant.shared.model.Answer;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import dev.fintech.assistant.EvaluationDataset.Case;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @ActiveProfiles("ollama")
 @EnabledIfSystemProperty(named = "runEvals", matches = "true")
-class AssistantV3EvaluationTest {
+class DeterministicEvaluationTest {
 
-    @Autowired AssistantServiceV3 assistant;
+    @Autowired ToolBasedRagService assistant;
     @Autowired DemoLedger ledger;
-    @Autowired PolicySearchV3 policies;
+    @Autowired PolicySearch policies;
 
     @Test
     void evaluatesV3AgainstTheLocalModel() {
@@ -54,7 +60,7 @@ class AssistantV3EvaluationTest {
         assertThat(passed).as("V3 local model evaluation cases passed").isEqualTo(cases.size());
     }
 
-    private boolean matches(Case eval, AssistantService.Answer answer) {
+    private boolean matches(Case eval, Answer answer) {
         if (eval.expectedTransactionId() != null
                 && !answer.transactionIds().contains(eval.expectedTransactionId())) return false;
         if (eval.expectedAnswerTerm() != null

@@ -1,4 +1,4 @@
-# 5. AI Observability (V5)
+# 5. AI Observability
 
 [Home](../../README.md) | [Español](05-observability.es.md)
 
@@ -7,7 +7,7 @@ Evaluation tells us that a response failed; tracing helps locate where it went w
 
 ![Telemetry architecture](../diagrams/v5-observability.svg)
 ## Implementation
-[AssistantControllerV5.java](../../src/main/java/dev/fintech/assistant/AssistantControllerV5.java) and [AssistantServiceV5.java](../../src/main/java/dev/fintech/assistant/AssistantServiceV5.java) preserve the tool-based flow and independent memory. The service uses ObservationRegistry for request duration/outcome and MeterRegistry for structured-output counters. Spring AI instruments ChatClient, advisors, chat model, embeddings, vector stores and tools. Shared beans can aggregate metrics across versions.
+[AssistantController.java](../../src/main/java/dev/fintech/assistant/api/AssistantController.java) and [ObservabilityService.java](../../src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) preserve the tool-based flow and independent memory. The service uses ObservationRegistry for request duration/outcome and MeterRegistry for structured-output counters. Spring AI instruments ChatClient, advisors, chat model, embeddings, vector stores and tools. Shared beans can aggregate metrics across endpoints.
 
 ## Hands-on: metrics and Jaeger
 Start Jaeger with Docker:

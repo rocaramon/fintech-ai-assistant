@@ -1,4 +1,4 @@
-# 2. Memoria conversacional (V2)
+# 2. Memoria conversacional
 
 [Inicio](../../README.es.md) | [English](02-chat-memory.md)
 
@@ -8,7 +8,7 @@ Una pregunta de seguimiento como «¿Cuánto gasté en esa compra?» necesita el
 ![Memoria por cuenta y conversación](../diagrams/v2-chat-memory.svg)
 
 ## Implementación
-[AssistantControllerV2.java](../../src/main/java/dev/fintech/assistant/AssistantControllerV2.java) construye una clave accountId + ":" + conversationId. [AssistantServiceV2.java](../../src/main/java/dev/fintech/assistant/AssistantServiceV2.java) usa MessageWindowChatMemory con hasta 20 mensajes y MessageChatMemoryAdvisor. El servicio instruye al modelo para resolver referencias mediante el historial y verificar hechos con herramientas.
+[AssistantController.java](../../src/main/java/dev/fintech/assistant/api/AssistantController.java) construye una clave accountId + ":" + conversationId. [MemoryService.java](../../src/main/java/dev/fintech/assistant/memory/MemoryService.java) usa MessageWindowChatMemory con hasta 20 mensajes y MessageChatMemoryAdvisor. El servicio instruye al modelo para resolver referencias mediante el historial y verificar hechos con herramientas.
 
 ```java
 MessageWindowChatMemory.builder().maxMessages(20).build();
@@ -37,10 +37,10 @@ curl -sS -X POST http://localhost:8080/api/v2/assistant \
 El asistente debería pedir aclaración en vez de asumir el contexto anterior. Repite con DEMO-002 y el conversationId original para explorar el aislamiento por cuenta. El comportamiento del modelo puede variar.
 
 ## Depuración
-Inspecciona memoryId en AssistantControllerV2 y la configuración del advisor en AssistantServiceV2.ask. Compara el historial de dos claves y observa cómo la herramienta vuelve a verificar datos.
+Inspecciona AssistantController.memoryId y la configuración del advisor en MemoryService.ask. Compara el historial de dos claves y observa cómo la herramienta vuelve a verificar datos.
 
 ## Limitaciones y siguiente paso
-La memoria es transitoria y se separa por identificadores proporcionados, no por identidades autenticadas. El advisor puede almacenar la salida antes de su validación. Para añadir políticas bancarias nuevas necesitamos recuperar documentos: V3.
+La memoria es transitoria y se separa por identificadores proporcionados, no por identidades autenticadas. El advisor puede almacenar la salida antes de su validación. Para añadir políticas bancarias nuevas necesitamos recuperar documentos, como veremos en el capítulo de RAG.
 
 [Spring AI Chat Memory](https://docs.spring.io/spring-ai/reference/1.1/api/chat-memory.html)
 

@@ -1,5 +1,8 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.rag;
 
+import dev.fintech.assistant.shared.knowledge.PolicySearch;
+import dev.fintech.assistant.shared.ledger.TransactionTools;
+import dev.fintech.assistant.shared.model.Answer;
 import java.util.List;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -9,24 +12,24 @@ import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.stereotype.Service;
 
 @Service
-class AssistantServiceConventionalV3 {
+public class ManualRagService {
     private final ChatClient client;
-    private final BeanOutputConverter<AssistantService.Answer> converter =
-            new BeanOutputConverter<>(AssistantService.Answer.class);
+    private final BeanOutputConverter<Answer> converter =
+            new BeanOutputConverter<>(Answer.class);
 
-    AssistantServiceConventionalV3(ChatClient.Builder builder) {
+    ManualRagService(ChatClient.Builder builder) {
         ChatMemory memory = MessageWindowChatMemory.builder()
                 .maxMessages(20)
                 .build();
 
-        // V3 follows the V2 memory pattern, with its own memory instance.
+        // Each implementation keeps its own conversation history.
         this.client = builder.clone()
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
                 .build();
     }
 
-    AssistantService.Answer ask(String question, TransactionTools tools, String memoryId,
-                                PolicySearchV3 policies) {
+    public Answer ask(String question, TransactionTools tools, String memoryId,
+                      PolicySearch policies) {
         String instructions = """
                 You are a read-only assistant for one selected fictional MXN account. Answer in the user's language.
                 The ledger snapshot date in Monterrey is %s. Use it for relative dates.
@@ -50,7 +53,7 @@ class AssistantServiceConventionalV3 {
                 Never authorize retries or execute operations.
                 Always return valid JSON matching the requested output format with a nonempty answer.
                 Never return an empty response.
-                """.formatted(tools.asOf);
+                """.formatted(tools.asOf());
 
         var documents = policies.retrieve(question);
         String retrievedContext = documents.stream().map(d -> d.source() + "\n" + d.text()).collect(java.util.stream.Collectors.joining("\n\n"));
@@ -64,11 +67,11 @@ class AssistantServiceConventionalV3 {
                 .content();
 
         if (raw == null || raw.isBlank()) {
-            return new AssistantService.Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
+            return new Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
                     List.of(), true);
         }
 
-        AssistantService.Answer result = converter.convert(raw);
+        Answer result = converter.convert(raw);
         if (result == null || result.answer() == null || result.answer().isBlank()
                 || result.requiresHumanReview() == null || result.transactionIds() == null
                 || result.transactionIds().stream().anyMatch(id -> tools.getTransactionById(id).isEmpty())) {

@@ -1,15 +1,19 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.unit;
 
+import dev.fintech.assistant.shared.ledger.DemoLedger;
+import dev.fintech.assistant.shared.ledger.Transaction;
+import dev.fintech.assistant.shared.ledger.TransactionTools;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
+
+import static dev.fintech.assistant.shared.ledger.Transaction.Status.*;
+import static dev.fintech.assistant.shared.ledger.Transaction.Type.*;
+import static dev.fintech.assistant.shared.ledger.TransactionTools.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static dev.fintech.assistant.Transaction.Status.*;
-import static dev.fintech.assistant.Transaction.Type.*;
-import static dev.fintech.assistant.TransactionTools.*;
 
 class TransactionToolsTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-06T18:00:00Z"), ZoneId.of("America/Monterrey"));

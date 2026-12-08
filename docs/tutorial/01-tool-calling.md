@@ -1,4 +1,4 @@
-# 1. Tool Calling & Structured Output (V1)
+# 1. Tool Calling & Structured Output
 
 [Home](../../README.md) | [Español](01-tool-calling.es.md)
 
@@ -11,10 +11,10 @@ Tool calling allows a model to request a named operation with JSON arguments. Sp
 ![Tool calling and structured response](../diagrams/v1-tool-calling.svg)
 
 ## Implementation
-- [AssistantController.java](../../src/main/java/dev/fintech/assistant/AssistantController.java): POST /api/v1/assistant, validates request and resolves the account.
-- [AssistantService.java](../../src/main/java/dev/fintech/assistant/AssistantService.java): builds the prompt, registers tools, converts and validates the answer.
-- [TransactionTools.java](../../src/main/java/dev/fintech/assistant/TransactionTools.java): searchTransactions, getTransactionById, getTransactionSummary.
-- [DemoLedger.java](../../src/main/java/dev/fintech/assistant/DemoLedger.java) and [Transaction.java](../../src/main/java/dev/fintech/assistant/Transaction.java): synthetic account data and domain model.
+- [AssistantController.java](../../src/main/java/dev/fintech/assistant/api/AssistantController.java): POST /api/v1/assistant, validates request and resolves the account.
+- [ToolCallingService.java](../../src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java): builds the prompt, registers tools, converts and validates the answer.
+- [TransactionTools.java](../../src/main/java/dev/fintech/assistant/shared/ledger/TransactionTools.java): searchTransactions, getTransactionById, getTransactionSummary.
+- [DemoLedger.java](../../src/main/java/dev/fintech/assistant/shared/ledger/DemoLedger.java) and [Transaction.java](../../src/main/java/dev/fintech/assistant/shared/ledger/Transaction.java): synthetic account data and domain model.
 
 The central ChatClient pattern (simplified, not a standalone replacement):
 ```java
@@ -48,10 +48,10 @@ Expected example:
 Try "Show me TX002" (Amazon, 980.90 MXN, declined, E001), then try the same ID from DEMO-002. The latter account must not expose TX002. The ledger snapshot uses Monterrey dates and covers the current and previous two calendar months.
 
 ## Debug
-Put breakpoints in AssistantService.ask and TransactionTools.searchTransactions. Inspect filter, sort, limit, the returned rows and raw model output. To see the framework bridge, step into Spring AI's tool calling manager and method callback.
+Put breakpoints in ToolCallingService.ask and TransactionTools.searchTransactions. Inspect filter, sort, limit, the returned rows and raw model output. To see the framework bridge, step into Spring AI's tool calling manager and method callback.
 
 ## Limits and next step
-The assistant is stateless across HTTP requests. Account selection is not authentication; valid IDs do not prove the narrative is accurate. In V2 we add conversation memory without replacing the business logic.
+The assistant is stateless across HTTP requests. Account selection is not authentication; valid IDs do not prove the narrative is accurate. In the next chapter we add conversation memory without replacing the business logic.
 
 [Spring AI tool calling](https://docs.spring.io/spring-ai/reference/1.1/api/tools.html)
 

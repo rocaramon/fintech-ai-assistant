@@ -1,4 +1,4 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.shared.ledger;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -10,21 +10,22 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
-import static dev.fintech.assistant.Transaction.Status.*;
-import static dev.fintech.assistant.Transaction.Type.*;
+
+import static dev.fintech.assistant.shared.ledger.Transaction.Status.*;
+import static dev.fintech.assistant.shared.ledger.Transaction.Type.*;
 
 @Component
-final class DemoLedger {
+public final class DemoLedger {
     private final Map<String, TransactionTools> accounts;
 
-    DemoLedger(Clock clock) {
+    public DemoLedger(Clock clock) {
         LocalDate asOf = LocalDate.now(clock);
         accounts = Map.of(
                 "DEMO-001", new TransactionTools(asOf, primaryTransactions(asOf)),
                 "DEMO-002", new TransactionTools(asOf, secondaryTransactions(asOf)));
     }
 
-    Optional<TransactionTools> forAccount(String accountId) {
+    public Optional<TransactionTools> forAccount(String accountId) {
         return Optional.ofNullable(accounts.get(accountId));
     }
 

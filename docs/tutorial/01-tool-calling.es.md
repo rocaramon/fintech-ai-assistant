@@ -1,4 +1,4 @@
-# 1. Tool Calling y salida estructurada (V1)
+# 1. Tool Calling y salida estructurada
 
 [Inicio](../../README.es.md) | [English](01-tool-calling.md)
 
@@ -11,10 +11,10 @@ Tool Calling permite al modelo solicitar una operación por nombre y argumentos 
 ![Flujo de herramientas y respuesta estructurada](../diagrams/v1-tool-calling.svg)
 
 ## Implementación
-- [AssistantController.java](../../src/main/java/dev/fintech/assistant/AssistantController.java): POST /api/v1/assistant, valida la petición y selecciona la cuenta.
-- [AssistantService.java](../../src/main/java/dev/fintech/assistant/AssistantService.java): construye el prompt, registra las herramientas, convierte y valida la respuesta.
-- [TransactionTools.java](../../src/main/java/dev/fintech/assistant/TransactionTools.java): searchTransactions, getTransactionById, getTransactionSummary.
-- [DemoLedger.java](../../src/main/java/dev/fintech/assistant/DemoLedger.java) y [Transaction.java](../../src/main/java/dev/fintech/assistant/Transaction.java): datos sintéticos y modelo de dominio.
+- [AssistantController.java](../../src/main/java/dev/fintech/assistant/api/AssistantController.java): POST /api/v1/assistant, valida la petición y selecciona la cuenta.
+- [ToolCallingService.java](../../src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java): construye el prompt, registra las herramientas, convierte y valida la respuesta.
+- [TransactionTools.java](../../src/main/java/dev/fintech/assistant/shared/ledger/TransactionTools.java): searchTransactions, getTransactionById, getTransactionSummary.
+- [DemoLedger.java](../../src/main/java/dev/fintech/assistant/shared/ledger/DemoLedger.java) y [Transaction.java](../../src/main/java/dev/fintech/assistant/shared/ledger/Transaction.java): datos sintéticos y modelo de dominio.
 
 Patrón central de ChatClient (simplificado, no sustituye al servicio):
 ```java
@@ -48,10 +48,10 @@ Ejemplo esperado:
 Prueba «Muéstrame TX002» (Amazon, 980.90 MXN, rechazada, E001) y luego el mismo ID desde DEMO-002. Esa cuenta no debe exponer TX002. El ledger usa fechas de Monterrey y cubre el mes actual y los dos anteriores.
 
 ## Depuración
-Coloca breakpoints en AssistantService.ask y TransactionTools.searchTransactions. Inspecciona filter, sort, limit, las filas devueltas y la salida del modelo. Para estudiar el framework, entra al gestor de Tool Calling y al callback del método.
+Coloca breakpoints en ToolCallingService.ask y TransactionTools.searchTransactions. Inspecciona filter, sort, limit, las filas devueltas y la salida del modelo. Para estudiar el framework, entra al gestor de Tool Calling y al callback del método.
 
 ## Limitaciones y siguiente paso
-No hay memoria entre solicitudes HTTP. Seleccionar una cuenta no es autenticarla; un ID válido no demuestra la exactitud del texto. V2 añade memoria sin sustituir la lógica de negocio.
+No hay memoria entre solicitudes HTTP. Seleccionar una cuenta no es autenticarla; un ID válido no demuestra la exactitud del texto. El siguiente capítulo añade memoria sin sustituir la lógica de negocio.
 
 [Spring AI Tool Calling](https://docs.spring.io/spring-ai/reference/1.1/api/tools.html)
 

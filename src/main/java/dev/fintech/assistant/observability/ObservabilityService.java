@@ -1,9 +1,12 @@
-package dev.fintech.assistant;
+package dev.fintech.assistant.observability;
 
-import java.util.List;
+import dev.fintech.assistant.shared.knowledge.PolicySearch;
+import dev.fintech.assistant.shared.ledger.TransactionTools;
+import dev.fintech.assistant.shared.model.Answer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
+import java.util.List;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -12,19 +15,19 @@ import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.stereotype.Service;
 
 @Service
-class AssistantServiceV5 {
+public class ObservabilityService {
     private final ChatClient client;
     private final ObservationRegistry observations;
     private final MeterRegistry meters;
-    private final BeanOutputConverter<AssistantService.Answer> converter =
-            new BeanOutputConverter<>(AssistantService.Answer.class);
+    private final BeanOutputConverter<Answer> converter =
+            new BeanOutputConverter<>(Answer.class);
 
-    AssistantServiceV5(ChatClient.Builder builder, ObservationRegistry observations, MeterRegistry meters) {
+    ObservabilityService(ChatClient.Builder builder, ObservationRegistry observations, MeterRegistry meters) {
         ChatMemory memory = MessageWindowChatMemory.builder()
                 .maxMessages(20)
                 .build();
 
-        // OBSERVABILITY 3: Keep the V3 ChatClient pattern and give V5 its own memory.
+        // OBSERVABILITY 3: Give the instrumented client its own conversation history.
         this.client = builder.clone()
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
                 .build();
@@ -32,13 +35,13 @@ class AssistantServiceV5 {
         this.meters = meters;
     }
 
-    AssistantService.Answer ask(String question, TransactionTools tools, String memoryId,
-                                PolicySearchV3 policies) {
+    public Answer ask(String question, TransactionTools tools, String memoryId,
+                      PolicySearch policies) {
         // OBSERVABILITY 4: Time the complete assistant operation and mark failures on its span.
         Observation request = Observation.createNotStarted("fintech.ai.assistant.request", observations)
                 .lowCardinalityKeyValue("assistant.version", "v5");
         try (Observation.Scope scope = request.start().openScope()) {
-            AssistantService.Answer result = answer(question, tools, memoryId, policies);
+            Answer result = answer(question, tools, memoryId, policies);
             request.lowCardinalityKeyValue("outcome", result.requiresHumanReview() ? "review" : "success");
             return result;
         } catch (RuntimeException ex) {
@@ -50,8 +53,8 @@ class AssistantServiceV5 {
         }
     }
 
-    private AssistantService.Answer answer(String question, TransactionTools tools, String memoryId,
-                                           PolicySearchV3 policies) {
+    private Answer answer(String question, TransactionTools tools, String memoryId,
+                                           PolicySearch policies) {
         String instructions = """
                 You are a read-only assistant for one selected fictional MXN account. Answer in the user's language.
                 The ledger snapshot date in Monterrey is %s. Use it for relative dates.
@@ -78,7 +81,7 @@ class AssistantServiceV5 {
                 Never authorize retries or execute operations.
                 Always return valid JSON matching the requested output format with a nonempty answer.
                 Never return an empty response.
-                """.formatted(tools.asOf);
+                """.formatted(tools.asOf());
 
         // OBSERVABILITY 5: Spring AI instruments the ChatClient, model, memory advisor, and tool calls.
         String raw = client.prompt()
@@ -91,11 +94,11 @@ class AssistantServiceV5 {
 
         if (raw == null || raw.isBlank()) {
             countValidation("blank");
-            return new AssistantService.Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
+            return new Answer("No pude generar una respuesta válida. Intenta reformular tu pregunta.",
                     List.of(), true);
         }
 
-        AssistantService.Answer result;
+        Answer result;
         try {
             result = converter.convert(raw);
         } catch (RuntimeException ex) {
