@@ -82,3 +82,7 @@ El 7 de diciembre de 2026 se ejecutó `AssistantV3EvaluationTest` con el perfil 
 Actuator expone health y metrics. El exportador OTLP se configura para Jaeger local. Docker no está instalado en este entorno, así que el backend no se ejecutó aquí. El README incluye el comando independiente del contenedor y el flujo Postman → Jaeger.
 
 Pendiente verificar con el Ollama local las métricas token y la estructura exacta de los spans del camino mixto. El proveedor simulado permite verificar el endpoint V5, nombres de tools y métricas de validación, pero no representa la latencia ni la metadata de Ollama/Jaeger.
+
+## V3 variants
+
+V3 manual, V3.1 QuestionAnswerAdvisor, V3.2 tool-based. Shared index, independent memories. Vanilla retrieves before generation; tool-based can retrieve after ledger calls. Local compilation and comparison pending.

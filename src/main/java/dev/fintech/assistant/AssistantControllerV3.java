@@ -19,7 +19,7 @@ public class AssistantControllerV3 {
         this.policies = policies;
     }
 
-    @PostMapping("/api/v3/assistant")
+    @PostMapping("/api/v3.2/assistant")
     public AssistantService.Answer ask(@Valid @RequestBody AssistantController.Request request) {
         var accountTools = ledger.forAccount(request.accountId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown demo account"));

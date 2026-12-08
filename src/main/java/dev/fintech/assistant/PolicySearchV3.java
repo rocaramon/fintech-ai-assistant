@@ -26,7 +26,7 @@ class PolicySearchV3 {
     }
 
     // Publish only a complete index. A failed first load can be retried.
-    private synchronized SimpleVectorStore index() {
+    synchronized SimpleVectorStore index() {
         if (index != null) return index;
         var chunks = new ArrayList<Document>();
         try {
@@ -56,6 +56,10 @@ class PolicySearchV3 {
             For fees, limits, disputes, refunds and error meanings always consult this tool.
             """)
     public List<Passage> searchPolicies(String query) {
+        return retrieve(query);
+    }
+
+    List<Passage> retrieve(String query) {
         var codes = CODE.matcher(query).results().map(m -> m.group().toUpperCase(java.util.Locale.ROOT)).toList();
         var request = SearchRequest.builder().query(query).topK(codes.isEmpty() ? 3 : 10)
                 .similarityThreshold(codes.isEmpty() ? 0.45 : 0).build();

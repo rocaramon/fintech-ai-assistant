@@ -36,9 +36,17 @@ Run `mvn verify` with Java 21 to compile, test and package the executable JAR. `
 
 Spring references: [Tool calling](https://docs.spring.io/spring-ai/reference/1.1/api/tools.html) and [Spring Boot 3.5.16 release](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/).
 
-## V3 · Políticas bancarias y movimientos
+## V3 · Tres variantes RAG
 
-Envía el mismo JSON a `POST /api/v3/assistant`. El perfil predeterminado usa Qwen para conversar y `nomic-embed-text` para obtener embeddings locales. Con Ollama en ejecución, usa `ollama pull nomic-embed-text` una vez y comprueba ambos modelos con `ollama list`. Puedes elegir otro modelo local mediante `OLLAMA_EMBEDDING_MODEL`. Los endpoints V1 y V2 siguen disponibles. Su arranque y sus consultas no necesitan cargar los pesos del modelo de embeddings.
+POST `/api/v3/assistant`: manual, inspecciona documents, retrievedContext y enrichedPrompt en AssistantServiceConventionalV3.
+
+POST `/api/v3.1/assistant`: QuestionAnswerAdvisor, inspecciona el advisor en AssistantServiceAdvisorV3.
+
+POST `/api/v3.2/assistant`: tool-based, recorrido descrito abajo. Las tres comparten índice y tienen memorias independientes. El advisor usa topK 3 y umbral 0.45; manual y tool-based conservan el tratamiento especial de códigos. V4/V5 conservan el flujo tool-based. Validación local pendiente.
+
+### Recorrido tool-based
+
+Envía el mismo JSON a `POST /api/v3.2/assistant`. El perfil predeterminado usa Qwen para conversar y `nomic-embed-text` para obtener embeddings locales. Con Ollama en ejecución, usa `ollama pull nomic-embed-text` una vez y comprueba ambos modelos con `ollama list`. Puedes elegir otro modelo local mediante `OLLAMA_EMBEDDING_MODEL`. Los endpoints V1 y V2 siguen disponibles. Su arranque y sus consultas no necesitan cargar los pesos del modelo de embeddings.
 
 **Recorrido en IntelliJ**
 
