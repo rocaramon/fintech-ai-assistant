@@ -1,136 +1,198 @@
 # Fintech AI Assistant
 
-Ask one question in English or Spanish about a simulated MXN ledger. Spring AI exposes three read-only transaction tools to the configured chat model. The application keeps 60 transactions in memory and accepts independent questions at `POST /api/v1/assistant`. The required `accountId` selects one of two fictional accounts, DEMO-001 and DEMO-002, with 30 transactions each. The backend resolves the account before calling the model and supplies tools bound to its immutable ledger. Either demo account can be selected by any caller. V1 ignores conversation history. V2 and V3 use independent conversation memories.
+**English** | [Español](README.es.md)
+
+An educational applied AI project for fintech using Java 21, Spring Boot, Spring AI and Ollama. A read-only assistant for a simulated MXN ledger with 60 transactions across two fictional accounts (DEMO-001 and DEMO-002). It does not execute financial operations.
+
+## Architecture and evolution
+
+| Version | Capability | Entry point |
+|---|---|---|
+| V1 | Tool calling and structured output | /api/v1/assistant |
+| V2 | Conversation memory | /api/v2/assistant |
+| V3 | Manual RAG | /api/v3/assistant |
+| V3.1 | Advisor-based RAG | /api/v3.1/assistant |
+| V3.2 | Tool-based RAG | /api/v3.2/assistant |
+| V4 | Deterministic evaluation | AssistantV3EvaluationTest |
+| V4.1 | Hybrid evaluation | AssistantV3HybridEvaluationTest |
+| V5 | Observability | /api/v5/assistant |
+
+### V1 and V2: tool calling loop
+
+```mermaid
+flowchart LR
+ U[User] --> C[REST Controller]
+ C --> A[ChatClient]
+ A --> L[LLM]
+ L -->|Tool call JSON| T[TransactionTools]
+ T --> D[In-memory ledger]
+ D --> T
+ T -->|Evidence| L
+ L --> B[BeanOutputConverter]
+ B --> V[Java validation]
+ V --> U
+ M[Chat Memory V2+] <--> A
+```
+
+V1 is stateless. V2 adds MessageChatMemoryAdvisor, with memory scoped by account and conversation. Java resolves the account before exposing its tools and validates required output fields and account ownership of cited IDs. This does not guarantee factual accuracy.
+
+### V3: document indexing
+
+```mermaid
+flowchart LR
+ D[Markdown policies] --> C[Chunks and metadata]
+ C --> E[EmbeddingModel]
+ E --> S[In-memory SimpleVectorStore]
+ Q[Query] --> E2[Query embedding]
+ E2 --> S
+ S --> R[Relevant passages]
+```
+
+### Three RAG approaches
+
+```mermaid
+flowchart TD
+ Q[Question] --> M[V3: manual retrieval in Java]
+ Q --> A[V3.1: QuestionAnswerAdvisor retrieval]
+ Q --> L[V3.2: LLM chooses tools]
+ M --> S[Vector Store]
+ A --> S
+ L -->|searchPolicies| S
+ L -->|TransactionTools| T[Ledger]
+ S --> P[Text passages]
+ P --> F[LLM generates answer]
+ T --> L
+ L --> F
+```
+
+V3 and V3.1 retrieve context before generation. V3.2 allows the model to retrieve policy after inspecting transaction evidence. All share an index and have independent memories. The advisor uses topK 3 and threshold 0.45; manual and tool-based retrieval also apply special error-code matching. The model receives retrieved text, not embedding vectors.
 
 ## Run locally
 
-Open `pom.xml` in IntelliJ IDEA. Select JDK 21 for the project and Maven runner, reload Maven, and run `dev.fintech.assistant.FintechApplication`. From a terminal with Java 21 selected, run `mvn spring-boot:run`.
+Requires Java 21, Maven and Ollama. Open pom.xml in IntelliJ and run FintechApplication, or use:
 
-The default profile, `ollama`, expects a running Ollama service at `http://localhost:11434` with a tool-capable model already available. The default model is `qwen2.5:7b`. Set `OLLAMA_BASE_URL` and `OLLAMA_CHAT_MODEL` to use an existing deployment. Automatic model downloads are disabled.
-
-To use OpenAI, select the `openai` Spring profile and set `OPENAI_API_KEY` in the run environment. Optionally set `OPENAI_CHAT_MODEL` (default `gpt-4o-mini`). Questions and matching transaction evidence are sent to the selected provider.
-
-## Try it in Postman
-
-Send a POST to `http://localhost:8080/api/v1/assistant` with **Body → raw → JSON**.
-
-```json
-{
-  "accountId": "DEMO-001",
-  "conversationId": "demo-001",
-  "question": "¿Cuándo hice mi última compra en HEB?"
-}
+```bash
+ollama pull qwen2.5:7b
+ollama pull nomic-embed-text
+mvn spring-boot:run
 ```
 
-The newest completed HEB purchase is TX001 for MXN 225.00 at HEB Centro on the snapshot date. Check the answer and its transaction IDs against that fixture. For a summary, try “How much did I receive via SPEI?” The two incoming transfers for DEMO-001 total MXN 3,021.93.
+The default profile is ollama. Optional variables: OLLAMA_BASE_URL, OLLAMA_CHAT_MODEL and OLLAMA_EMBEDDING_MODEL. Automatic model downloads are disabled. For OpenAI, select the openai profile and set OPENAI_API_KEY; OPENAI_CHAT_MODEL defaults to gpt-4o-mini. Questions and relevant evidence are sent to the selected provider.
 
-## Read the implementation
+```bash
+curl -X POST http://localhost:8080/api/v5/assistant \
+  -H 'Content-Type: application/json' \
+  -d '{"accountId":"DEMO-001","conversationId":"demo-001","question":"What was my latest declined purchase?"}'
+```
 
-Start with `AssistantService.ask`. Its system prompt supplies the snapshot date, accounting rules and evidence instructions. Spring AI derives tool schemas from `TransactionTools` and makes them available through `ChatClient`. The model can request a tool by name and supply JSON arguments. Spring AI invokes the Java method and passes its result back to the model. V1 reads the final text and uses `BeanOutputConverter` to parse the structured response. The service checks required fields and verifies that cited IDs belong to the selected account. Model selection of filters and factual accuracy of the final prose require evaluation with a real model.
+Expected: TX002, Amazon, MXN 980.90, declined. The latest completed HEB purchase is TX001, MXN 225.00. The ledger is generated at startup using the Monterrey snapshot date, covering the current and previous two calendar months. BigDecimal is used for arithmetic; refunds, settled income and settled expenses are tracked separately.
 
-`DemoLedger` generates the same history for a given startup date in America/Monterrey, covering the current calendar month and the two preceding months. A running instance keeps this snapshot. Completed purchases, outgoing SPEI transfers and cash withdrawals count as expenses. Completed deposits and incoming SPEI transfers count as income. Refunds have a separate total. Declined and pending amounts only contribute to the face value of matching records. All arithmetic uses BigDecimal, and averages are rounded half up to cents.
+## Implementation walkthrough
 
-## Verify
+- V1: inspect AssistantService.ask and TransactionTools to follow tool schemas, JSON arguments, Java execution and structured output.
+- V2: inspect AssistantServiceV2 and the account/conversation memory key.
+- V3: inspect AssistantServiceConventionalV3 for documents, retrievedContext and enrichedPrompt.
+- V3.1: inspect AssistantServiceAdvisorV3 and QuestionAnswerAdvisor.
+- V3.2: inspect AssistantServiceV3.ask, PolicySearchV3.index and searchPolicies. Ask about the latest declined purchase and then its error code. The model can make successive tool calls. The index is lazily built in RAM from Markdown paragraphs with source metadata. Restart to index changed files. Memory holds up to 20 messages; invalid model output may enter memory before validation.
+- Try a daily SPEI limit question on both accounts. The fictional policy distinguishes MXN 10,000 per transfer and MXN 25,000 in completed outgoing transfers per day.
 
-Run `mvn verify` with Java 21 to compile, test and package the executable JAR. `TransactionToolsTest` uses a fixed clock. `AssistantApiTest` boots the Ollama profile, calls the endpoint through MockMvc and scripts the provider response on a loopback HTTP server. Its assertions cover tool registration, execution, return of ledger evidence, structured output and request validation. These tests run without model weights or API credentials.
+## V4: deterministic evaluations
 
-Spring references: [Tool calling](https://docs.spring.io/spring-ai/reference/1.1/api/tools.html) and [Spring Boot 3.5.16 release](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/).
-
-## V3 · Tres variantes RAG
-
-POST `/api/v3/assistant`: manual, inspecciona documents, retrievedContext y enrichedPrompt en AssistantServiceConventionalV3.
-
-POST `/api/v3.1/assistant`: QuestionAnswerAdvisor, inspecciona el advisor en AssistantServiceAdvisorV3.
-
-POST `/api/v3.2/assistant`: tool-based, recorrido descrito abajo. Las tres comparten índice y tienen memorias independientes. El advisor usa topK 3 y umbral 0.45; manual y tool-based conservan el tratamiento especial de códigos. V4/V5 conservan el flujo tool-based. Validación local pendiente.
-
-### Recorrido tool-based
-
-Envía el mismo JSON a `POST /api/v3.2/assistant`. El perfil predeterminado usa Qwen para conversar y `nomic-embed-text` para obtener embeddings locales. Con Ollama en ejecución, usa `ollama pull nomic-embed-text` una vez y comprueba ambos modelos con `ollama list`. Puedes elegir otro modelo local mediante `OLLAMA_EMBEDDING_MODEL`. Los endpoints V1 y V2 siguen disponibles. Su arranque y sus consultas no necesitan cargar los pesos del modelo de embeddings.
-
-**Recorrido en IntelliJ**
-
-1. Pon un breakpoint en `AssistantServiceV3.ask`. Con `DEMO-001` y una conversación nueva pregunta «¿Cuál fue mi última compra rechazada?». V3 añade `searchPolicies` a las herramientas de `TransactionTools`. Sigue el ciclo de tool calling de V2. Pide `NEWEST` y límite 1 para la última operación. Para observar una llamada documental posterior, pregunta primero por la última compra rechazada y luego por el significado del código.
-2. En la misma conversación pregunta «¿Qué significa ese código de error?». Pon breakpoints en `TransactionTools.getTransactionById` y `PolicySearchV3.searchPolicies` para observar las herramientas que el modelo elige y el contexto que recupera.
-3. En `PolicySearchV3.index`, inspecciona `chunks` antes de `candidate.add`. Cada párrafo temático conserva su título, aviso educativo, archivo y número de párrafo. El índice se publica en RAM al terminar la primera carga. Otra búsqueda reutiliza los vectores y calcula el embedding de su propia consulta. Reiniciar la aplicación permite indexar cambios en los Markdown.
-4. En `searchPolicies`, observa la búsqueda por similitud y los párrafos devueltos. Una consulta general recupera hasta tres fragmentos. Para un código se amplía la búsqueda y se exige coincidencia del identificador. El índice contiene únicamente políticas ficticias.
-5. Continúa con «¿Qué debo hacer para resolverlo?» y «¿Cuánto tiempo tardaría la aclaración?». Repite el seguimiento en otra conversación para observar el aislamiento. V3 mantiene hasta 20 mensajes en su propia memoria. El advisor guarda los mensajes intercambiados con el modelo antes de validar la salida estructurada, así que un turno inválido también puede quedar en el historial.
-
-Para comparar límites, prueba «¿Mi última transferencia enviada excedió los límites establecidos por el banco?» en ambas cuentas. En DEMO-001, TX008 está pendiente. En DEMO-002, TX023 está completada. Inspecciona las fechas inclusivas, el estado y el tipo en la llamada a `getTransactionSummary`. La política distingue 10000 MXN por envío y 25000 MXN de envíos completados por día.
-
-V3 reutiliza el ciclo de tool calling de V2 y agrega `searchPolicies` como herramienta. El modelo decide cuándo consultar ledger y políticas, incluso en preguntas mixtas. El resultado depende de la selección de herramientas, la recuperación y la interpretación del texto. La demo usa cuentas ficticias seleccionables y carece de autenticación.
-
-
-## V4 · Evals de V3
-
-Las evals ejecutan el flujo real contra Ollama local y comparan la respuesta con expectativas simples para cada caso. No se ejecutan durante `mvn verify`.
-
-Con Ollama activo y `qwen2.5:7b` y `nomic-embed-text` instalados, ejecuta:
-
-```sh
+```bash
 mvn -Dtest=AssistantV3EvaluationTest -DrunEvals=true test
 ```
 
-El reporte imprime PASS/FAIL por caso, la expectativa y la respuesta real. Los seis casos comprueban una comisión recuperada por RAG, un código conocido, uno desconocido, una consulta exacta al ledger, la última compra rechazada y una pregunta que combina TX002 con la política E001. Las evals usan tolerancias pequeñas como texto esperado, ID de transacción y `requiresHumanReview`. No intentan juzgar toda la redacción.
+Six cases cover SPEI fees, known and unknown error codes, exact transaction lookup, latest declined purchase and a mixed transaction/policy question. Java checks expected text fragments, transaction IDs and human-review flags. It does not assess the entire meaning.
 
-En IntelliJ puedes ejecutar `AssistantV3EvaluationTest` agregando `-DrunEvals=true` a la configuración de pruebas. Un resultado FAIL identifica una capacidad que el modelo todavía no resuelve consistentemente. Conserva el nombre y la expectativa del caso al comparar cambios en el prompt o configuración.
-
-## V5 · Observabilidad de IA
-
-V5 mantiene el flujo funcional de V3 con su propia memoria y agrega observabilidad. Spring AI ya crea observaciones para las llamadas de `ChatClient`, advisors, modelos de chat y embeddings, vector store y herramientas. Micrometer registra métricas y OpenTelemetry exporta las trazas por OTLP. Las métricas nativas pueden acumular actividad de otras versiones porque comparten los mismos beans.
-
-La instrumentación propia de V5 es una observación para el tiempo y resultado de la operación completa y un contador con resultados acotados para la salida estructurada. Spring MVC y Actuator registran el tiempo HTTP. El vector store y el modelo de embeddings registran duración; las observaciones de vector store pueden incluir los documentos devueltos en la traza cuando la implementación los publica. V5 no registra IDs de cuenta/conversación como tags de métricas ni habilita contenidos de prompts, respuestas o argumentos de herramientas.
-
-### Métricas
-
-Con la app iniciada, consulta:
-
-- `GET /actuator/metrics` para enumerar métricas.
-- `GET /actuator/metrics/http.server.requests` para solicitudes HTTP.
-- `GET /actuator/metrics/gen_ai.client.operation` para operaciones de modelo, si Ollama reporta uso al cliente.
-- `GET /actuator/metrics/spring.ai.tool` para llamadas a herramientas.
-- `GET /actuator/metrics/db.vector.client.operation` para búsquedas del vector store.
-- `GET /actuator/metrics/fintech.ai.assistant.request` para el tiempo total del flujo V5.
-- `GET /actuator/metrics/fintech.ai.structured.output?tag=result:valid` para respuestas estructuradas válidas.
-
-Los nombres disponibles dependen de las observaciones que el proveedor y la implementación emitan. Tokens se muestran solo si el modelo devuelve datos de uso. No se fabrica un conteo cuando Ollama no lo reporta.
-
-### Jaeger local
-
-Docker no estaba instalado en el entorno durante la implementación, así que Jaeger no se pudo iniciar aquí. Con Docker disponible, ejecuta Jaeger como contenedor independiente:
-
-```sh
-docker run --rm --name jaeger \
-  -p 16686:16686 \
-  -p 4317:4317 \
-  -p 4318:4318 \
-  cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
-```
-
-Después inicia la app y envía una solicitud a `POST /api/v5/assistant`. Abre `http://localhost:16686`, selecciona el servicio y consulta las trazas. Usa los spans para seguir HTTP, ChatClient, advisor de memoria, invocaciones al modelo, tools y consultas del vector store según el camino tomado. Una pregunta por movimiento podría no generar un span RAG; una pregunta por política debe llamar a `searchPolicies`.
-
-El exportador OTLP apunta por defecto a `http://localhost:4318/v1/traces`. Puedes configurar otra dirección con `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`. El muestreo local está en 100%. Mantén apagados los atributos de contenido de herramientas: los argumentos pueden contener datos privados.
-
-### Perfil opcional de diagnóstico local
-
-Solo con datos ficticios, activa `ollama,observability-dev` en Active profiles de IntelliJ (o VM option `-Dspring.profiles.active=ollama,observability-dev`). Reinicia y repite la consulta con una conversación nueva. En Jaeger abre el span de la herramienta y busca `spring.ai.tool.call.arguments` y `spring.ai.tool.call.result`. Los prompts, completions y resultados RAG se registran en logs correlacionados con la traza; no necesariamente aparecen en Jaeger. Para desactivar, vuelve a `ollama` y reinicia. No elimina trazas o logs anteriores. Nunca habilites este perfil con datos reales ni en producción. El perfil afecta todas las versiones, no solo V5. Validación local pendiente.
-
-### Recorrido didáctico y breakpoints
-
-1. Pon breakpoints en `AssistantControllerV5.ask` y `AssistantServiceV5.ask`. Envía la consulta de HEB. Compara el span HTTP y la observación de la llamada al modelo con las métricas Actuator.
-2. Prueba la comisión SPEI. Sigue `PolicySearchV3.searchPolicies` y `SimpleVectorStore.similaritySearch`. Verás el span del vector store y, si la implementación lo expone, documentos recuperados. No se registra el texto de la pregunta por defecto.
-3. Prueba una pregunta de seguimiento con la misma cuenta y conversación. El advisor de memoria genera su propia observación. La operación concreta del repositorio RAM no publica cantidad de mensajes, así que V5 no inventa esa métrica.
-4. Usa una salida vacía o JSON inválido con el proveedor simulado de las pruebas. Revisa el contador `fintech.ai.structured.output` y el resultado/error de la observación de la solicitud.
-5. Las herramientas registran su nombre y duración automáticamente. Para ver argumentos, utiliza breakpoints con los fixtures sintéticos. No actives su exportación a las trazas.
-
-Jaeger usa almacenamiento transitorio en esta configuración local. Los nombres exactos de spans, token usage y documentos recuperados dependen del proveedor y del VectorStore. En Ollama, confirma que las métricas token estén presentes antes de interpretarlas.
-
-## V4.1 · Hybrid Evals
-
-Conserva V4 (reglas y coincidencias literales) y comparte sus seis casos en `EvaluationDataset`, ahora con referencias semánticas. V4.1 evalúa V3.2: IDs exactos, revisión humana y respuesta no vacía, más un juez LLM sin memoria ni tools. Reporta reglas, semántica, resultado híbrido y errores de ejecución por separado. El mismo Qwen local actúa como juez; no es una evaluación independiente ni mide faithfulness/retrieval. Las dos suites generan respuestas independientes, por lo que pueden variar.
+## V4.1: hybrid evaluations
 
 ```bash
 mvn -Dtest=AssistantV3HybridEvaluationTest -DrunEvals=true test
 ```
 
-En IntelliJ ejecuta esa clase con VM option `-DrunEvals=true`. Breakpoints: `LlmJudge.evaluate` y el cálculo de `rules`. Validación local pendiente.
+Both suites share EvaluationDataset. V4.1 checks exact IDs, review flag and nonempty output, plus semantic correctness against a reference using LlmJudge. The judge has no memory or tools and uses the same local Qwen model. It is not an independent judge or a retrieval/faithfulness evaluation.
+
+```mermaid
+flowchart LR
+ D[EvaluationDataset] --> A[V3.2 assistant]
+ A --> R[Candidate answer]
+ R --> J[Java rules]
+ R --> L[LLM judge V4.1]
+ D --> L
+ J --> H[Hybrid result]
+ L --> H
+```
+
+Run either class in IntelliJ with VM option -DrunEvals=true. Breakpoints: LlmJudge.evaluate and the rules calculation. Reports separate rule, semantic, hybrid and execution-error results. Local runs have shown 5/6 and subsequent passing runs; the intermittent failure has not been diagnosed. Each suite generates independent answers.
+
+## V5: observability
+
+V5 preserves the tool-based flow with independent memory and adds a custom request observation and structured-output counter. Spring AI supplies native observations for ChatClient, advisors, chat models, embeddings, vector stores and tools. Shared beans can aggregate metrics across versions.
+
+```mermaid
+flowchart LR
+ A[Spring Boot / Spring AI] --> M[Micrometer Observation]
+ M --> O[OpenTelemetry]
+ O -->|OTLP| J[Jaeger]
+ M --> R[MeterRegistry]
+ R --> E[Actuator Metrics]
+```
+
+### Metrics
+
+Inspect /actuator/metrics and the following metric names when emitted:
+
+- http.server.requests
+- gen_ai.client.operation
+- spring.ai.tool
+- db.vector.client.operation
+- fintech.ai.assistant.request
+- fintech.ai.structured.output (filter with ?tag=result:valid)
+
+Token counts depend on provider-reported usage. Structured validity and request success do not establish factual correctness.
+
+### Local tracing with Jaeger
+
+```bash
+docker run -d --name jaeger \
+  -p 127.0.0.1:16686:16686 \
+  -p 127.0.0.1:4317:4317 \
+  -p 127.0.0.1:4318:4318 \
+  cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+```
+
+Open http://localhost:16686 after sending a V5 request. The default OTLP endpoint is http://localhost:4318/v1/traces, configurable through OTEL_EXPORTER_OTLP_TRACES_ENDPOINT. Local sampling is 100%; Jaeger storage is transient. Local traces have been inspected successfully.
+
+```mermaid
+flowchart TD
+ H[HTTP request] --> O[Custom assistant observation]
+ O --> C[ChatClient]
+ C --> M[Memory advisor]
+ M --> L[First model call]
+ M --> T[Tool call]
+ M --> F[Second model call]
+ T -.-> R[Optional policy retrieval / embeddings]
+```
+
+This is an illustrative trace path; actual spans depend on tool selection and provider instrumentation.
+
+### Development-only diagnostics
+
+Activate ollama,observability-dev using IntelliJ program arguments:
+
+```text
+--spring.profiles.active=ollama,observability-dev
+```
+
+Restart and use a fresh conversation. Inspect spring.ai.tool.call.arguments and spring.ai.tool.call.result in Jaeger. Prompts and completions are logged; RAG response logging is configured but has not been locally verified. Tool content and profile activation have been verified. Never enable this profile with real customer data or in production. It affects all versions. Restart with ollama to disable it; previously collected telemetry is not deleted.
+
+## Verification and limitations
+
+Run `mvn verify` for conventional tests with a scripted provider, no model weights or credentials required. TransactionToolsTest uses a fixed clock; AssistantApiTest covers request validation, tool execution and structured output through MockMvc.
+
+This is a learning project, not a production banking system. Accounts are selectable without authentication, data and policies are synthetic, memory and vector storage are transient, and the local judge shares the assistant model. Intermittent incorrect answers were observed and later passed without business logic changes. Root cause remains unknown. Jaeger is outside the functional path; exporter outage behavior has not been tested locally.
+
+## References
+
+- [Spring AI tool calling](https://docs.spring.io/spring-ai/reference/1.1/api/tools.html)
+- [Spring Boot 3.5.16](https://spring.io/blog/2026/06/25/spring-boot-3-5-16-available-now/)
