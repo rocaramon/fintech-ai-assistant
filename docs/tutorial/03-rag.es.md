@@ -1,6 +1,15 @@
-# 3. Retrieval-Augmented Generation
+# Unidad 03 · Retrieval-Augmented Generation (RAG)
+
+*Incorporar el conocimiento específico del banco*
 
 [Inicio](../../README.es.md) | [English](03-rag.md)
+
+## Caso de uso
+**Cliente:** «¿Cuánto cuesta enviar un SPEI?»
+
+**Respuesta esperada:** «La comisión es de $5 MXN por envío completado. Recibir transferencias es gratuito.»
+
+La tarifa pertenece a las políticas ficticias del banco, no al conocimiento general del modelo. Una consulta combinada, «¿Cuál fue mi última compra rechazada y cuál fue el motivo?», necesita además evidencia del ledger y del catálogo de errores.
 
 ## Problema y conceptos
 Las transacciones son registros estructurados, pero comisiones, códigos de error y políticas son documentos. RAG recupera texto relevante y lo incorpora como evidencia sin reentrenar el modelo. Los embeddings representan texto numéricamente para buscar similitud. El LLM recibe texto recuperado, no vectores.
@@ -61,9 +70,9 @@ Esperado: enviar SPEI completado cuesta 5 MXN; recibir es gratuito. Compara pasa
 ```bash
 curl -sS -X POST http://localhost:8080/api/v3.2/assistant \
   -H 'Content-Type: application/json' \
-  -d '{"accountId":"DEMO-001","conversationId":"rag-mixed","question":"¿Qué significa el código E001 de TX002?"}'
+  -d '{"accountId":"DEMO-001","conversationId":"rag-mixed","question":"¿Cuál fue mi última compra rechazada y cuál fue el motivo?"}'
 ```
-Esperado: TX002 y saldo disponible insuficiente. Prueba E999: no está documentado y debería requerir revisión humana. Prueba un límite diario SPEI: la política ficticia distingue 10,000 MXN por transferencia y 25,000 MXN diarios de envíos completados.
+Esperado: TX002, Amazon, $980.90 MXN, E001 y saldo disponible insuficiente. Observa si el modelo consulta primero searchTransactions y después searchPolicies con el código recuperado; no presupongas una secuencia fija. Para una consulta documental independiente, prueba «¿Qué significa el error E005 que apareció al pagar?» y compara con el [catálogo de errores](../../src/main/resources/knowledge/error-codes.md). También puedes consultar E001 directamente como diagnóstico técnico. Prueba E999: no está documentado y debería requerir revisión humana. Prueba un límite diario SPEI: la política ficticia distingue 10,000 MXN por transferencia y 25,000 MXN diarios de envíos completados.
 
 ## Depuración
 En RAG manual inspecciona retrievedContext y enrichedPrompt; en advisor entra a QuestionAnswerAdvisor; en tool-based usa breakpoints en PolicySearch.searchPolicies y retrieve. Inspecciona consulta, similitud, filtro de códigos y argumentos reales. Usa index para ver inicialización bajo demanda.

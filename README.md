@@ -2,13 +2,21 @@
 
 **English** | [Español](README.es.md)
 
-**A hands-on guide to Applied AI Engineering with Java and Spring AI**
+**Building a conversational banking assistant with Java and Spring AI**
 
 ![Java 21](https://img.shields.io/badge/Java-21-2563eb) ![Spring Boot 3.5.16](https://img.shields.io/badge/Spring%20Boot-3.5.16-16a34a) ![Spring AI 1.1.8](https://img.shields.io/badge/Spring%20AI-1.1.8-16a34a) ![Ollama](https://img.shields.io/badge/LLM-Ollama-475569) ![Jaeger](https://img.shields.io/badge/Tracing-Jaeger-7c3aed)
 
-Learn to connect an LLM to Java business logic, add conversation memory, compare three RAG approaches, evaluate responses and investigate failures through traces. Each chapter introduces a concept and preserves its implementation so you can compare approaches.
+A customer should not need internal transaction IDs or menu navigation to ask about their account. This project builds a conversational banking assistant for looking up purchases, understanding transaction issues and consulting bank policies in natural language.
 
-The demo is a read-only financial assistant over 60 synthetic MXN transactions in two fictional accounts (DEMO-001 and DEMO-002). It cannot execute financial operations. It is intended for developers familiar with Java and Spring Boot, not for production banking.
+This is a hands-on Applied AI Engineering tutorial: each unit introduces a capability or addresses a quality problem. The read-only demo uses 60 synthetic MXN transactions in two fictional accounts (DEMO-001 and DEMO-002) and cannot execute financial operations. The interface below illustrates the product experience; the implementation exposes a REST API, not a chat frontend.
+
+## A conversation with the bank
+
+![Annotated banking conversation: tool calling, memory and RAG](docs/diagrams/banking-conversation-en.svg)
+
+*Illustrative expected answers based on DEMO-001 synthetic transactions and policies, not an actual execution screenshot. Reproduce each capability using the corresponding unit's endpoint.*
+
+[01 · Tool Calling](docs/tutorial/01-tool-calling.md) · [02 · Conversational Memory](docs/tutorial/02-chat-memory.md) · [03 · RAG](docs/tutorial/03-rag.md)
 
 ## Architecture
 
@@ -16,81 +24,59 @@ The demo is a read-only financial assistant over 60 synthetic MXN transactions i
 
 Java owns account selection, transaction search, arithmetic and response validation. Spring AI orchestrates model calls and tools. RAG retrieves policy passages; evaluation and telemetry serve different purposes.
 
-## Learning path
+## Learning path · Follow along
 
-Start with the [quick start](#quick-start) and use demo account `DEMO-001`. The five chapters follow one support question from the ledger to the final answer.
+Begin with the [quick start](#quick-start) and use account DEMO-001. The first three units build customer-facing capabilities; the final two address quality and diagnostics. Unit numbers describe the learning sequence, not software versions.
 
-### 1. [Tool calling and structured output](docs/tutorial/01-tool-calling.md)
+### Stage 1 · Build the assistant
 
-**What happened to TX002?**
+#### Unit 01 · [Tool Calling & Structured Output](docs/tutorial/01-tool-calling.md)
+*Connect the model to customer data.*
 
-Ask about the transaction and inspect the Java tool call. Compare its result with the final JSON. The ledger records a declined Amazon purchase for 980.90 MXN. Identify which facts the tool supplies and which response fields the service validates.
+**How much were my latest purchases at HEB and Costco?** Start with a single lookup, then combine two merchants. Inspect the `searchTransactions` calls, arguments and structured response. Expected: HEB $225.00 and Costco $2,100.50 MXN.
 
-| Java | POST |
+[`ToolCallingService`](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) · POST `/api/v1/assistant`
+
+#### Unit 02 · [Conversational Memory](docs/tutorial/02-chat-memory.md)
+*Preserve conversational context.*
+
+**And the previous one at Costco?** Repeat the initial query on the memory endpoint and use the same conversation ID for the follow-up. Expected: $2,122.43 MXN. Also isolate the memory test by asking about Costco alone and then “And the previous one?”, comparing with a fresh conversation. Memory does not replace transaction lookup.
+
+[`MemoryService`](src/main/java/dev/fintech/assistant/memory/MemoryService.java) · POST `/api/v2/assistant`
+
+#### Unit 03 · [Retrieval-Augmented Generation (RAG)](docs/tutorial/03-rag.md)
+*Bring bank-specific knowledge into the model.*
+
+**How much does it cost to send a SPEI?** Compare three policy retrieval approaches. Expected: $5 MXN per completed outgoing transfer. Then ask **What was my latest declined purchase and why was it declined?** Tool-based RAG can retrieve the Amazon purchase ($980.90 MXN, E001) and consult the error-code catalog: insufficient available balance.
+
+| Implementation | POST |
 |---|---|
-| [`ToolCallingService`](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) | `/api/v1/assistant` |
+| [Manual RAG](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `/api/v3/assistant` |
+| [Advisor RAG](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `/api/v3.1/assistant` |
+| [Tool-based RAG](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `/api/v3.2/assistant` |
 
-> Now ask “And how much was it?” The tool can look up an amount once it knows which transaction to fetch. Chapter 2 adds the memory that lets the assistant connect this follow-up to TX002.
+### Stage 2 · Evaluate and diagnose
 
-### 2. [Conversational memory](docs/tutorial/02-chat-memory.md)
+#### Unit 04 · [AI Evaluation](docs/tutorial/04-ai-evaluation.md)
+*Validate answer quality.*
 
-**Can the assistant resolve “that purchase”?**
+**How do we know the answer is correct?** If the assistant identifies the declined purchase but reports $150 MXN, a rule checking only ID and review flag may pass. Compare deterministic evaluation with hybrid evaluation, which also compares the answer text against the reference.
 
-On the memory endpoint, ask about TX002, then ask “Which merchant was that purchase from?” Repeat only the second question with a different `conversationId`. Inspect the messages sent to the model in each case and identify the turn that supplies the missing reference.
-
-| Java | POST |
-|---|---|
-| [`MemoryService`](src/main/java/dev/fintech/assistant/memory/MemoryService.java) | `/api/v2/assistant` |
-
-> You can now identify the purchase the user means and read `E001` in its record. Where does the explanation of that code come from? In chapter 3 you will retrieve the bank policy that defines it.
-
-### 3. [Policy retrieval with RAG](docs/tutorial/03-rag.md)
-
-**What does error E001 on TX002 mean?**
-
-Ask all three implementations the same question. Follow the policy passage from the index to the model. In manual RAG, find where Java adds it to the prompt. In advisor RAG, follow the search performed by `QuestionAnswerAdvisor`. In tool-based RAG, watch whether the model requests `searchPolicies`. Identify the evidence for the declined purchase and the evidence for the meaning of the code.
-
-| Java | POST |
-|---|---|
-| [`ManualRagService`](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `/api/v3/assistant` |
-| [`AdvisorRagService`](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `/api/v3.1/assistant` |
-| [`ToolBasedRagService`](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `/api/v3.2/assistant` |
-
-> Even with the right policy in context, the model can cite TX002 and get the amount wrong. In chapter 4 you will compare the answer with a reference and see which errors each evaluation catches.
-
-### 4. [Evaluating answers](docs/tutorial/04-ai-evaluation.md)
-
-**Would you catch an incorrect amount?**
-
-Open the “latest declined purchase” case in `EvaluationDataset`. Imagine the answer cites TX002 and returns the expected review flag, but says “150 MXN.” Read the rules and predict the verdict before running the suites. The deterministic check for this case tests the ID and review flag. The hybrid judge also receives the reference with the correct amount. Each suite generates its own candidate answer.
-
-The six REST paths retain their version identifiers. V4 and V4.1 are historical labels for the two evaluation stages in chapter 4. Both run through Maven.
-
-**[DeterministicEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java)**
+[`DeterministicEvaluationTest`](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java) · [`HybridEvaluationTest`](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java)
 
 ```bash
-mvn -Dtest=DeterministicEvaluationTest \
-    -DrunEvals=true test
+mvn -Dtest=DeterministicEvaluationTest -DrunEvals=true test
+mvn -Dtest=HybridEvaluationTest -DrunEvals=true test
 ```
 
-**[HybridEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java)**
+V4 and V4.1 are historical evaluation milestone labels, not REST endpoints.
 
-```bash
-mvn -Dtest=HybridEvaluationTest \
-    -DrunEvals=true test
-```
+#### Unit 05 · [AI Observability](docs/tutorial/05-observability.md)
+*Understand and diagnose assistant behavior.*
 
-> If the evaluation expected TX002 and the assistant returned an empty list, did it request the wrong filter or misread the result? In chapter 5 you will follow a request in Jaeger to tell those explanations apart.
+**Why did it fail to find my latest declined purchase?** Investigate the intermittent failure observed during evaluation: compare actual tool arguments, tool results and final output in Jaeger. The original root cause was not established.
 
-### 5. [AI observability](docs/tutorial/05-observability.md)
-
-**Where did the answer lose track of the evidence?**
-
-Ask “What was my latest declined purchase?” on the instrumented endpoint. Using synthetic data and the tutorial’s development profile, open the trace in Jaeger. Check whether the model requested purchases with status `DECLINED`, sort order `NEWEST` and a limit of 1. Follow the tool result through to the final answer. If the amount or ID differs, identify the first step where you can observe the discrepancy.
-
-| Java | POST |
-|---|---|
-| [`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) | `/api/v5/assistant` |
+[`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) · POST `/api/v5/assistant`
 
 ## Repository structure
 

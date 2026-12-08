@@ -1,6 +1,17 @@
-# 5. AI Observability
+# Unit 05 · AI Observability
+
+*Understand and diagnose assistant behavior*
 
 [Home](../../README.md) | [Español](05-observability.es.md)
+
+## Customer use case
+**Customer:** “What was my latest declined purchase?”
+
+**Observed incorrect answer (translated):** “No recent declined purchases were found.”
+
+**Reference:** Amazon, $980.90 MXN, TX002.
+
+The customer sees only an incorrect answer; the engineer needs to reconstruct what happened between the request, the model and tool calls, and the final response. The original failure's root cause was not established.
 
 ## Problem and concept
 Evaluation tells us that a response failed; tracing helps locate where it went wrong. A trace describes a request; spans represent operations and their timings. Metrics aggregate measurements across requests. Neither proves factual correctness.

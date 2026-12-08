@@ -1,6 +1,17 @@
-# 5. Observabilidad de IA
+# Unidad 05 · AI Observability
+
+*Comprender y diagnosticar el comportamiento del asistente*
 
 [Inicio](../../README.es.md) | [English](05-observability.md)
+
+## Caso de uso
+**Cliente:** «¿Cuál fue mi última compra rechazada?»
+
+**Respuesta incorrecta observada:** «No se encontraron compras rechazadas recientes.»
+
+**Referencia:** Amazon, $980.90 MXN, TX002.
+
+El cliente solo ve una respuesta equivocada; el ingeniero necesita reconstruir qué ocurrió entre la solicitud, las llamadas al modelo y a las herramientas, y la respuesta final. La causa del fallo original no se confirmó.
 
 ## Problema y concepto
 La evaluación indica que una respuesta falló; las trazas ayudan a localizar dónde. Una traza describe una solicitud; los spans representan operaciones y tiempos. Las métricas agregan mediciones entre solicitudes. Ninguno demuestra exactitud factual.

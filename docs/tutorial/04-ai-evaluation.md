@@ -1,6 +1,17 @@
-# 4. AI Evaluation
+# Unit 04 · AI Evaluation
+
+*Validate answer quality*
 
 [Home](../../README.md) | [Español](04-ai-evaluation.es.md)
+
+## Customer use case
+**Customer:** “What was my latest declined purchase?”
+
+**Reference:** Amazon, $980.90 MXN, TX002.
+
+**Hypothetical candidate answer:** “Your latest declined purchase was at Amazon for $150 MXN”, with TX002 and human review set to false.
+
+An answer can cite the correct transaction but report the wrong amount. The deterministic rule for this case may pass those fields; the semantic judge should detect the discrepancy. This example is hypothetical, not a recorded result.
 
 ## Problem and concepts
 A well-formed JSON response can still be wrong. Evaluation compares generated answers against expected behavior. Ground truth is the reference answer; deterministic checks validate specific fields while a semantic judge compares meaning.

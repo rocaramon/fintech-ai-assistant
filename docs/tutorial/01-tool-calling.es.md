@@ -1,6 +1,15 @@
-# 1. Tool Calling y salida estructurada
+# Unidad 01 · Tool Calling & Structured Output
+
+*Conectar el modelo con los datos del cliente*
 
 [Inicio](../../README.es.md) | [English](01-tool-calling.md)
+
+## Caso de uso
+**Cliente:** «¿Cuál fue mi última compra en Costco?»
+
+**Respuesta esperada:** «Tu última compra en Costco fue de $2,100.50 MXN.»
+
+El cliente no conoce el identificador TX005. El modelo debe traducir su petición a una búsqueda de movimientos de la cuenta DEMO-001. Si pregunta por HEB y Costco juntos, puede solicitar más de una búsqueda y combinar sus resultados. Los importes de los ejemplos provienen del ledger sintético; no son ejecuciones garantizadas.
 
 ## Problema
 Un LLM no conoce las transacciones de un cliente. Necesitamos consultar datos confiables mediante una interfaz de solo lectura, sin inventar importes ni identificadores.
@@ -44,6 +53,19 @@ Ejemplo esperado:
   "requiresHumanReview": false
 }
 ```
+
+### Consulta doble: Multiple Tool Calling
+
+```bash
+curl -sS -X POST http://localhost:8080/api/v1/assistant \
+  -H 'Content-Type: application/json' \
+  -d '{"accountId":"DEMO-001","conversationId":"tutorial-01-multi","question":"¿De cuánto fueron mis últimas compras en HEB y Costco?"}'
+```
+
+Esperado: TX001 (HEB, $225.00 MXN) y TX005 (Costco, $2,100.50 MXN). Inspecciona si el modelo solicita dos llamadas a searchTransactions con merchant HEB y Costco, type PURCHASE, status COMPLETED, sort NEWEST y limit 1. El modelo puede elegir otra secuencia válida; no se garantiza la cantidad de llamadas. Comprueba ambos importes e IDs. Prueba también «¿Cuánto gasté este mes?» y revisa los filtros de fechas y settledExpenses en getTransactionSummary.
+
+### Consulta natural y aislamiento de cuentas
+Prueba «¿Qué pasó con mi compra de Amazon de 980.90 pesos?»; el registro TX002 está rechazado. No hace falta que el cliente conozca el ID. Como prueba técnica adicional, «Muéstrame TX002» conserva la utilidad para validar acceso por cuenta.
 
 Prueba «Muéstrame TX002» (Amazon, 980.90 MXN, rechazada, E001) y luego el mismo ID desde DEMO-002. Esa cuenta no debe exponer TX002. El ledger usa fechas de Monterrey y cubre el mes actual y los dos anteriores.
 

@@ -1,6 +1,15 @@
-# 3. Retrieval-Augmented Generation
+# Unit 03 · Retrieval-Augmented Generation (RAG)
+
+*Bring bank-specific knowledge into the model*
 
 [Home](../../README.md) | [Español](03-rag.es.md)
+
+## Customer use case
+**Customer:** “How much does it cost to send a SPEI?”
+
+**Expected answer:** “The fee is $5 MXN per completed outgoing transfer. Receiving transfers is free.”
+
+The fee belongs to the fictional bank's policies, not the model's general knowledge. A combined query, “What was my latest declined purchase and why was it declined?”, also requires evidence from the ledger and the error-code catalog.
 
 ## Problem and concepts
 Financial transactions are structured records, but fees, error codes and policies are documents. RAG retrieves relevant text and supplies it as evidence to the model without retraining it. Embeddings represent text numerically for similarity search. The LLM receives the retrieved text, not embedding vectors.
@@ -61,9 +70,9 @@ Expected: sending a completed SPEI costs 5 MXN; receiving is free. Compare the r
 ```bash
 curl -sS -X POST http://localhost:8080/api/v3.2/assistant \
   -H 'Content-Type: application/json' \
-  -d '{"accountId":"DEMO-001","conversationId":"rag-mixed","question":"What does error code E001 in TX002 mean?"}'
+  -d '{"accountId":"DEMO-001","conversationId":"rag-mixed","question":"What was my latest declined purchase and why was it declined?"}'
 ```
-Expected: TX002 and insufficient available balance. Try E999: it is undocumented and should require human review. Try a daily outgoing SPEI limit question: the fictional policy distinguishes 10,000 MXN per transfer and 25,000 MXN in completed outgoing transfers per day.
+Expected: TX002, Amazon, $980.90 MXN, E001 and insufficient available balance. Observe whether the model first calls searchTransactions and then searchPolicies with the retrieved error code; do not assume a fixed sequence. For a standalone policy lookup, try “What does error E005 mean when I try to pay?” and compare with the [error-code catalog](../../src/main/resources/knowledge/error-codes.md). You can also query E001 directly as a technical diagnostic. Try E999: it is undocumented and should require human review. Try a daily outgoing SPEI limit question: the fictional policy distinguishes 10,000 MXN per transfer and 25,000 MXN in completed outgoing transfers per day.
 
 ## Debug
 In manual RAG inspect retrievedContext and enrichedPrompt; in advisor RAG step into QuestionAnswerAdvisor; in tool-based RAG break at PolicySearch.searchPolicies and retrieve. Inspect query, similarity results, code filtering and actual tool arguments. Break at index to see lazy initialization.

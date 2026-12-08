@@ -1,6 +1,17 @@
-# 4. Evaluación de IA
+# Unidad 04 · AI Evaluation
+
+*Validar la calidad de las respuestas*
 
 [Inicio](../../README.es.md) | [English](04-ai-evaluation.md)
+
+## Caso de uso
+**Cliente:** «¿Cuál fue mi última compra rechazada?»
+
+**Referencia:** Amazon, $980.90 MXN, TX002.
+
+**Respuesta candidata hipotética:** «Tu última compra rechazada fue en Amazon por $150 MXN», con TX002 y revisión humana en false.
+
+Una respuesta puede citar la transacción correcta pero equivocarse en el importe. La regla determinista de este caso puede aprobar esos campos; el juez semántico debería detectar la discrepancia. Este ejemplo es hipotético, no un resultado registrado.
 
 ## Problema y conceptos
 Un JSON bien formado puede ser incorrecto. La evaluación compara respuestas con el comportamiento esperado. Ground truth es la referencia; las reglas deterministas validan campos y el juez semántico compara significados.

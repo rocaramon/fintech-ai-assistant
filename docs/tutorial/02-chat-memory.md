@@ -1,6 +1,19 @@
-# 2. Conversational Memory
+# Unit 02 · Conversational Memory
+
+*Preserve conversational context*
 
 [Home](../../README.md) | [Español](02-chat-memory.es.md)
+
+## Customer use case
+**Customer:** “How much were my latest purchases at HEB and Costco?”
+
+**Expected answer:** “HEB: $225.00 MXN. Costco: $2,100.50 MXN.”
+
+**Customer:** “And the previous one at Costco?”
+
+**Expected answer:** “Your previous purchase was $2,122.43 MXN.”
+
+Conversation history supplies the reference to the earlier purchase. To isolate the effect of memory, also start a conversation about Costco alone and follow it with “And the previous one?”. Without that context, the second question does not identify a merchant.
 
 ## Problem and concept
 A follow-up such as "How much did I spend on that purchase?" needs the previous turn. Chat memory supplies recent messages as context; it is not a database of verified financial facts.
@@ -17,24 +30,45 @@ MessageWindowChatMemory.builder().maxMessages(20).build();
 ```
 
 ## Hands-on
-Send these requests in sequence with the same account and conversation:
+Reproduce the first two turns of the illustration on the memory endpoint. Do not reuse a V1 conversation: implementations have independent memories.
+
 ```bash
 curl -sS -X POST http://localhost:8080/api/v2/assistant \
   -H 'Content-Type: application/json' \
-  -d '{"accountId":"DEMO-001","conversationId":"memory-a","question":"What was my last completed purchase at HEB?"}'
+  -d '{"accountId":"DEMO-001","conversationId":"memory-demo","question":"How much were my latest purchases at HEB and Costco?"}'
 ```
+
 ```bash
 curl -sS -X POST http://localhost:8080/api/v2/assistant \
   -H 'Content-Type: application/json' \
-  -d '{"accountId":"DEMO-001","conversationId":"memory-a","question":"How much did I spend on that purchase?"}'
+  -d '{"accountId":"DEMO-001","conversationId":"memory-demo","question":"And the previous one at Costco?"}'
 ```
-Expected: 225 MXN, TX001. Then use a fresh conversation:
+
+Expected: TX050, $2,122.43 MXN in the second answer. Inspect conversation history and transaction lookup; the result should come from the ledger, not memory alone.
+
+### Isolate the effect of memory
+
 ```bash
 curl -sS -X POST http://localhost:8080/api/v2/assistant \
   -H 'Content-Type: application/json' \
-  -d '{"accountId":"DEMO-001","conversationId":"memory-b","question":"How much did I spend on that purchase?"}'
+  -d '{"accountId":"DEMO-001","conversationId":"memory-a","question":"How much was my latest purchase at Costco?"}'
 ```
-The assistant should ask for clarification, rather than assume the previous conversation. Repeat with DEMO-002 and the original conversationId to explore account separation. Model behavior can vary.
+
+```bash
+curl -sS -X POST http://localhost:8080/api/v2/assistant \
+  -H 'Content-Type: application/json' \
+  -d '{"accountId":"DEMO-001","conversationId":"memory-a","question":"And the previous one?"}'
+```
+
+Expected: TX005 ($2,100.50 MXN), then TX050 ($2,122.43 MXN). Repeat only the second question with a fresh conversation ID:
+
+```bash
+curl -sS -X POST http://localhost:8080/api/v2/assistant \
+  -H 'Content-Type: application/json' \
+  -d '{"accountId":"DEMO-001","conversationId":"memory-b","question":"And the previous one?"}'
+```
+
+The assistant should ask for clarification because the merchant is absent from the history. Repeat with DEMO-002 and the original conversationId to explore account separation. Also compare with V1, which is stateless across requests. Model behavior can vary.
 
 ## Debug
 Inspect AssistantController.memoryId and the advisor configuration in MemoryService.ask. Compare the message history for two conversation keys and watch the transaction tool revalidate the facts.
