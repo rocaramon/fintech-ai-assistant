@@ -8,7 +8,7 @@
 
 A customer should not need internal transaction IDs or menu navigation to ask about their account. This project builds a conversational banking assistant for looking up purchases, understanding transaction issues and consulting bank policies in natural language.
 
-This is a hands-on Applied AI Engineering tutorial: each unit introduces a capability or addresses a quality problem. The read-only demo uses 60 synthetic MXN transactions in two fictional accounts (DEMO-001 and DEMO-002) and cannot execute financial operations. The interface below illustrates the product experience; the implementation exposes a REST API, not a chat frontend.
+This is a hands-on Applied AI Engineering tutorial: each unit introduces a capability or addresses a quality problem. The read-only demo uses 60 synthetic MXN transactions in two fictional accounts (DEMO-001 and DEMO-002) and cannot execute financial operations. The interface below illustrates the product experience. This repository implements the REST API; the working React and TypeScript frontend is available in the companion [Fintech AI Assistant UI](https://github.com/rocaramon/fintech-ai-assistant-ui).
 
 ## A conversation with the bank
 
@@ -161,6 +161,13 @@ The first command runs conventional tests with a scripted provider; the other tw
 Synthetic policies and transactions, no authentication, transient memory and vector store, and a judge using the same local model. Structural validation does not guarantee factual correctness. The project demonstrates concepts, not production-grade security or banking compliance.
 
 [Learning log](docs/LEARNING_LOG.md) · [Source code](src/main/java/dev/fintech/assistant/) · [Tests](src/test/java/dev/fintech/assistant/)
+
+## Related projects
+
+| Project | Responsibility |
+|---|---|
+| [Fintech AI Assistant](https://github.com/rocaramon/fintech-ai-assistant) | Java + Spring AI backend: tool calling, memory, RAG, evaluation and observability. |
+| [Fintech AI Assistant UI](https://github.com/rocaramon/fintech-ai-assistant-ui) | React + TypeScript frontend: components, state, REST integration and testing. A 60-minute lab. |
 
 ## References
 
