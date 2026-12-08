@@ -120,3 +120,13 @@ El exportador OTLP apunta por defecto a `http://localhost:4318/v1/traces`. Puede
 5. Las herramientas registran su nombre y duración automáticamente. Para ver argumentos, utiliza breakpoints con los fixtures sintéticos. No actives su exportación a las trazas.
 
 Jaeger usa almacenamiento transitorio en esta configuración local. Los nombres exactos de spans, token usage y documentos recuperados dependen del proveedor y del VectorStore. En Ollama, confirma que las métricas token estén presentes antes de interpretarlas.
+
+## V4.1 · Hybrid Evals
+
+Conserva V4 (reglas y coincidencias literales) y comparte sus seis casos en `EvaluationDataset`, ahora con referencias semánticas. V4.1 evalúa V3.2: IDs exactos, revisión humana y respuesta no vacía, más un juez LLM sin memoria ni tools. Reporta reglas, semántica, resultado híbrido y errores de ejecución por separado. El mismo Qwen local actúa como juez; no es una evaluación independiente ni mide faithfulness/retrieval. Las dos suites generan respuestas independientes, por lo que pueden variar.
+
+```bash
+mvn -Dtest=AssistantV3HybridEvaluationTest -DrunEvals=true test
+```
+
+En IntelliJ ejecuta esa clase con VM option `-DrunEvals=true`. Breakpoints: `LlmJudge.evaluate` y el cálculo de `rules`. Validación local pendiente.

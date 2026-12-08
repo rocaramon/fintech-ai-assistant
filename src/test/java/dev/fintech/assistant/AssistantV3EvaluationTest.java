@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import dev.fintech.assistant.EvaluationDataset.Case;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,9 +16,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("ollama")
 @EnabledIfSystemProperty(named = "runEvals", matches = "true")
 class AssistantV3EvaluationTest {
-    private record Case(String name, String accountId, String question,
-                        String expectedTransactionId, String expectedAnswerTerm,
-                        Boolean expectedHumanReview) {}
 
     @Autowired AssistantServiceV3 assistant;
     @Autowired DemoLedger ledger;
@@ -25,20 +23,7 @@ class AssistantV3EvaluationTest {
 
     @Test
     void evaluatesV3AgainstTheLocalModel() {
-        List<Case> cases = List.of(
-                new Case("RAG: SPEI fee", "DEMO-001",
-                        "¿Cuánto cobra el banco por una transferencia SPEI?", null, "5 MXN", false),
-                new Case("RAG: known error code", "DEMO-001",
-                        "¿Qué significa el código E001?", null, "saldo disponible insuficiente", false),
-                new Case("RAG: unknown error code", "DEMO-001",
-                        "¿Qué significa el código E999?", null, "document", true),
-                new Case("Ledger: exact transaction", "DEMO-001",
-                        "Muéstrame TX002", "TX002", null, false),
-                new Case("Ledger: latest declined purchase", "DEMO-001",
-                        "¿Cuál fue mi última compra rechazada?", "TX002", null, false),
-                new Case("Mixed: transaction and error policy", "DEMO-001",
-                        "¿Qué significa el código E001 de TX002?", "TX002",
-                        "saldo disponible insuficiente", false));
+        List<Case> cases = EvaluationDataset.cases();
 
         var results = new ArrayList<String>();
         int passed = 0;
