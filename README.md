@@ -111,6 +111,10 @@ Después inicia la app y envía una solicitud a `POST /api/v5/assistant`. Abre `
 
 El exportador OTLP apunta por defecto a `http://localhost:4318/v1/traces`. Puedes configurar otra dirección con `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`. El muestreo local está en 100%. Mantén apagados los atributos de contenido de herramientas: los argumentos pueden contener datos privados.
 
+### Perfil opcional de diagnóstico local
+
+Solo con datos ficticios, activa `ollama,observability-dev` en Active profiles de IntelliJ (o VM option `-Dspring.profiles.active=ollama,observability-dev`). Reinicia y repite la consulta con una conversación nueva. En Jaeger abre el span de la herramienta y busca `spring.ai.tool.call.arguments` y `spring.ai.tool.call.result`. Los prompts, completions y resultados RAG se registran en logs correlacionados con la traza; no necesariamente aparecen en Jaeger. Para desactivar, vuelve a `ollama` y reinicia. No elimina trazas o logs anteriores. Nunca habilites este perfil con datos reales ni en producción. El perfil afecta todas las versiones, no solo V5. Validación local pendiente.
+
 ### Recorrido didáctico y breakpoints
 
 1. Pon breakpoints en `AssistantControllerV5.ask` y `AssistantServiceV5.ask`. Envía la consulta de HEB. Compara el span HTTP y la observación de la llamada al modelo con las métricas Actuator.
