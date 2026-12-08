@@ -86,3 +86,24 @@ Pendiente verificar con el Ollama local las métricas token y la estructura exac
 ## V3 variants
 
 V3 manual, V3.1 QuestionAnswerAdvisor, V3.2 tool-based. Shared index, independent memories. Vanilla retrieves before generation; tool-based can retrieve after ledger calls. Local compilation and comparison pending.
+
+## V4 y V4.1 · Aprendizajes de evaluación
+
+El Evaluation Runner recorre el dataset, invoca el asistente V3.2 y registra los resultados. En V4, `matches()` es el evaluador determinista; `.formatted()` solo construye el reporte. El LLM genera la respuesta, pero Java realiza la comparación.
+
+| Caso | ID esperado | Fragmento textual esperado | Evalúa respuesta completa en V4 |
+|---|---|---|---|
+| Comisión SPEI | No | 5 MXN | No |
+| E001 | No | saldo disponible insuficiente | No |
+| E999 | No | document | No |
+| TX002 | TX002 | Ninguno | No |
+| Última compra rechazada | TX002 | Ninguno | No |
+| TX002/E001 | TX002 | saldo disponible insuficiente | No |
+
+Los seis casos comprueban requiresHumanReview. Cuatro comprueban un fragmento textual, dos no comprueban el texto y ninguno evalúa semánticamente la respuesta completa. Un ID esperado nulo tampoco exige una lista vacía en V4.
+
+Ejemplos de falsos positivos: «La comisión no es de 5 MXN sino de 200 MXN» contiene el término esperado; una respuesta que afirma Walmart por 150 MXN puede aprobar el caso TX002 si conserva el ID correcto y el booleano. Una paráfrasis correcta también puede fallar por no contener el término literal.
+
+V4.1 conserva el dataset compartido en EvaluationDataset y agrega reference (Ground Truth definida manualmente). LlmJudge compara pregunta, referencia y respuesta generada, devolviendo correct y reason. Las reglas Java validan IDs exactos y revisión humana; ambas evaluaciones deben aprobar. Se distinguen errores del asistente y del juez. El mismo Qwen local actúa como juez en una llamada separada, sin memoria ni herramientas. No se mide todavía faithfulness ni retrieval relevance; no se planea V4.2 por ahora.
+
+Segunda ejecución local de V4 reportada el 7 de diciembre: 5/6. Falló la última compra rechazada: IDs vacíos y respuesta «No se encontraron compras rechazadas recientes». La causa concreta (selección de herramienta, filtros u otra) no se ha verificado. V4.1 está publicada, pendiente de ejecución local.
