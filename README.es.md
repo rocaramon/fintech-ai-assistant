@@ -6,7 +6,7 @@
 
 ![Java 21](https://img.shields.io/badge/Java-21-2563eb) ![Spring Boot 3.5.16](https://img.shields.io/badge/Spring%20Boot-3.5.16-16a34a) ![Spring AI 1.1.8](https://img.shields.io/badge/Spring%20AI-1.1.8-16a34a) ![Ollama](https://img.shields.io/badge/LLM-Ollama-475569) ![Jaeger](https://img.shields.io/badge/Tracing-Jaeger-7c3aed)
 
-Aprende a conectar un LLM con lógica de negocio Java, añadir memoria conversacional, comparar tres enfoques de RAG, evaluar respuestas e investigar fallos con trazas. Cada versión conserva una etapa del aprendizaje.
+Aprende a conectar un LLM con lógica de negocio Java, añadir memoria conversacional, comparar tres enfoques de RAG, evaluar respuestas e investigar fallos con trazas. Cada capítulo desarrolla un concepto y conserva su implementación para que puedas compararla con las demás.
 
 La demo es un asistente financiero de solo lectura sobre 60 transacciones sintéticas en MXN de dos cuentas ficticias (DEMO-001 y DEMO-002). No ejecuta operaciones financieras. Está dirigido a desarrolladores con experiencia en Java y Spring Boot, no a banca productiva.
 
@@ -18,15 +18,41 @@ Java controla la selección de cuenta, búsqueda de transacciones, aritmética y
 
 ## Ruta de aprendizaje
 
-| Capítulo | Versiones | Qué aprenderás |
-|---|---|---|
-| [1. Tool Calling y salida estructurada](docs/tutorial/01-tool-calling.es.md) | V1 | Conectar modelos con métodos Java y validar JSON |
-| [2. Memoria conversacional](docs/tutorial/02-chat-memory.es.md) | V2 | Aislar contexto y resolver referencias |
-| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.es.md) | V3 / V3.1 / V3.2 | Indexar documentos y comparar recuperación |
-| [4. Evaluación de IA](docs/tutorial/04-ai-evaluation.es.md) | V4 / V4.1 | Comparar reglas exactas y juicio semántico |
-| [5. Observabilidad de IA](docs/tutorial/05-observability.es.md) | V5 | Inspeccionar métricas, spans, argumentos y resultados |
+Cinco capítulos, seis implementaciones accesibles por REST y dos suites de evaluación. Los números de capítulo indican el orden del aprendizaje; los identificadores de versión en los endpoints se mantienen para comparar implementaciones. V4 y V4.1 son nombres históricos de las evaluaciones, no versiones de la API.
 
-Cada capítulo incluye el problema, conceptos, diagrama, enlaces al código, ejercicios ejecutables, depuración y limitaciones.
+| Capítulo y concepto | Implementación Java | Endpoint POST o comando Maven | Qué aprenderás |
+|---|---|---|---|
+| [01 · Tool Calling y salida estructurada](docs/tutorial/01-tool-calling.es.md) | [`AssistantService`](src/main/java/dev/fintech/assistant/AssistantService.java) | `/api/v1/assistant` | Conectar un LLM con herramientas Java y validar la salida estructurada. |
+| [02 · Memoria conversacional](docs/tutorial/02-chat-memory.es.md) | [`AssistantServiceV2`](src/main/java/dev/fintech/assistant/AssistantServiceV2.java) | `/api/v2/assistant` | Mantener el contexto conversacional aislado. |
+| [03 · RAG: recuperación manual](docs/tutorial/03-rag.es.md) | [`AssistantServiceConventionalV3`](src/main/java/dev/fintech/assistant/AssistantServiceConventionalV3.java) | `/api/v3/assistant` | Recuperar políticas explícitamente antes de llamar al LLM. |
+| [03 · RAG: Advisor](docs/tutorial/03-rag.es.md) | [`AssistantServiceAdvisorV3`](src/main/java/dev/fintech/assistant/AssistantServiceAdvisorV3.java) | `/api/v3.1/assistant` | Delegar la recuperación y ampliación del contexto a un Advisor de Spring AI. |
+| [03 · RAG: recuperación mediante herramientas](docs/tutorial/03-rag.es.md) | [`AssistantServiceV3`](src/main/java/dev/fintech/assistant/AssistantServiceV3.java) | `/api/v3.2/assistant` | Permitir que el LLM solicite la recuperación de políticas mediante una herramienta. |
+| [04 · Evaluación determinista](docs/tutorial/04-ai-evaluation.es.md) | [`AssistantV3EvaluationTest`](src/test/java/dev/fintech/assistant/AssistantV3EvaluationTest.java) | `mvn -Dtest=AssistantV3EvaluationTest -DrunEvals=true test` | Comprobar respuestas esperadas, evidencias e indicadores de revisión mediante reglas. |
+| [04 · Evaluación híbrida / LLM-as-a-Judge](docs/tutorial/04-ai-evaluation.es.md) | [`AssistantV3HybridEvaluationTest`](src/test/java/dev/fintech/assistant/AssistantV3HybridEvaluationTest.java) | `mvn -Dtest=AssistantV3HybridEvaluationTest -DrunEvals=true test` | Combinar reglas deterministas con juicio semántico. |
+| [05 · Observabilidad de IA](docs/tutorial/05-observability.es.md) | [`AssistantServiceV5`](src/main/java/dev/fintech/assistant/AssistantServiceV5.java) | `/api/v5/assistant` | Inspeccionar métricas, trazas e interacciones del modelo y las herramientas. |
+
+Cada capítulo incluye el problema, conceptos, diagramas, enlaces al código, ejercicios ejecutables, depuración y limitaciones.
+
+## Organización del repositorio
+
+```text
+fintech-ai-assistant/
+├── README.md / README.es.md
+├── pom.xml
+├── docs/
+│   ├── tutorial/      # Cinco capítulos bilingües
+│   ├── diagrams/      # Diagramas SVG
+│   └── LEARNING_LOG.md
+└── src/
+    ├── main/
+    │   ├── java/dev/fintech/assistant/
+    │   └── resources/
+    │       └── knowledge/  # Políticas sintéticas
+    └── test/
+        └── java/dev/fintech/assistant/
+```
+
+Las implementaciones de IA se mantienen separadas para facilitar su comparación. Los componentes compartidos incluyen [`DemoLedger`](src/main/java/dev/fintech/assistant/DemoLedger.java), [`TransactionTools`](src/main/java/dev/fintech/assistant/TransactionTools.java) y [`PolicySearchV3`](src/main/java/dev/fintech/assistant/PolicySearchV3.java). Las dos suites de evaluación reutilizan [`EvaluationDataset`](src/test/java/dev/fintech/assistant/EvaluationDataset.java) y prueban la implementación RAG basada en herramientas. El juez semántico se encuentra en [`LlmJudge`](src/test/java/dev/fintech/assistant/LlmJudge.java).
 
 ## Inicio rápido
 
