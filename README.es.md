@@ -8,7 +8,7 @@
 
 Un cliente no necesita conocer identificadores internos ni navegar por menús para preguntar por sus movimientos. Este proyecto construye un asistente bancario que permite consultar compras, aclarar transacciones y conocer las políticas de la institución mediante lenguaje natural.
 
-Es un tutorial práctico de Applied AI Engineering: cada unidad incorpora una capacidad o aborda un problema de calidad. La demo es de solo lectura, usa 60 transacciones sintéticas en MXN de dos cuentas ficticias (DEMO-001 y DEMO-002), y no ejecuta operaciones financieras. La interfaz siguiente es una ilustración del producto; la implementación expone una API REST, no una aplicación de chat.
+Es un tutorial práctico de Applied AI Engineering: cada unidad incorpora una capacidad o aborda un problema de calidad. La demo es de solo lectura, usa 60 transacciones sintéticas en MXN de dos cuentas ficticias (DEMO-001 y DEMO-002), y no ejecuta operaciones financieras. La interfaz siguiente es una ilustración del producto. Este repositorio implementa la API REST; el frontend funcional en React y TypeScript está disponible en el proyecto complementario [Fintech AI Assistant UI](https://github.com/rocaramon/fintech-ai-assistant-ui/blob/main/README.es.md).
 
 ## Una conversación con el banco
 
@@ -161,6 +161,13 @@ El primer comando ejecuta pruebas convencionales con un proveedor simulado; los 
 Políticas y transacciones sintéticas, sin autenticación, memoria e índice vectorial transitorios, y juez que utiliza el mismo modelo local. Validación estructural no garantiza exactitud factual. El proyecto demuestra conceptos, no seguridad de producción ni cumplimiento bancario.
 
 [Registro de aprendizaje](docs/LEARNING_LOG.md) · [Código fuente](src/main/java/dev/fintech/assistant/) · [Pruebas](src/test/java/dev/fintech/assistant/)
+
+## Proyectos relacionados
+
+| Proyecto | Responsabilidad |
+|---|---|
+| [Fintech AI Assistant](https://github.com/rocaramon/fintech-ai-assistant/blob/main/README.es.md) | Backend Java + Spring AI: Tool Calling, memoria, RAG, evaluación y observabilidad. |
+| [Fintech AI Assistant UI](https://github.com/rocaramon/fintech-ai-assistant-ui/blob/main/README.es.md) | Frontend React + TypeScript: componentes, estado, integración REST y pruebas. Laboratorio de 60 minutos. |
 
 ## Referencias
 
