@@ -6,7 +6,7 @@
 
 ![Java 21](https://img.shields.io/badge/Java-21-2563eb) ![Spring Boot 3.5.16](https://img.shields.io/badge/Spring%20Boot-3.5.16-16a34a) ![Spring AI 1.1.8](https://img.shields.io/badge/Spring%20AI-1.1.8-16a34a) ![Ollama](https://img.shields.io/badge/LLM-Ollama-475569) ![Jaeger](https://img.shields.io/badge/Tracing-Jaeger-7c3aed)
 
-Learn to connect an LLM to Java business logic, add conversation memory, compare three RAG approaches, evaluate responses and investigate failures through traces. Each chapter builds on the preceding exercise.
+Learn to connect an LLM to Java business logic, add conversation memory, compare three RAG approaches, evaluate responses and investigate failures through traces. Each chapter introduces a concept and preserves its implementation so you can compare approaches.
 
 The demo is a read-only financial assistant over 60 synthetic MXN transactions in two fictional accounts (DEMO-001 and DEMO-002). It cannot execute financial operations. It is intended for developers familiar with Java and Spring Boot, not for production banking.
 
@@ -18,39 +18,48 @@ Java owns account selection, transaction search, arithmetic and response validat
 
 ## Learning path
 
-| Chapter | Concept | Java class | Endpoint or command |
+Five chapters, six implementations accessible through REST, and two evaluation suites. Chapter numbers indicate the learning sequence; version identifiers in endpoint paths are retained to compare implementations. V4 and V4.1 are historical evaluation milestone labels, not API versions.
+
+| Chapter and concept | Java implementation | POST endpoint or Maven command | What you learn |
 |---|---|---|---|
-| [1. Tool Calling & Structured Output](docs/tutorial/01-tool-calling.md) | Connect models to deterministic Java methods and validate JSON | [ToolCallingService](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) | `POST /api/v1/assistant` |
-| [2. Conversational Memory](docs/tutorial/02-chat-memory.md) | Isolate conversational context and resolve references | [MemoryService](src/main/java/dev/fintech/assistant/memory/MemoryService.java) | `POST /api/v2/assistant` |
-| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.md) | Explicit retrieval in Java | [ManualRagService](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `POST /api/v3/assistant` |
-| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.md) | Retrieval with QuestionAnswerAdvisor | [AdvisorRagService](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `POST /api/v3.1/assistant` |
-| [3. Retrieval-Augmented Generation](docs/tutorial/03-rag.md) | Model-initiated policy retrieval | [ToolBasedRagService](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `POST /api/v3.2/assistant` |
-| [4. AI Evaluation](docs/tutorial/04-ai-evaluation.md) | Deterministic checks | [DeterministicEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java) | `mvn -Dtest=DeterministicEvaluationTest -DrunEvals=true test` |
-| [4. AI Evaluation](docs/tutorial/04-ai-evaluation.md) | Hybrid evaluation with an LLM judge | [HybridEvaluationTest](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java) | `mvn -Dtest=HybridEvaluationTest -DrunEvals=true test` |
-| [5. AI Observability](docs/tutorial/05-observability.md) | Inspect metrics, spans, arguments and results | [ObservabilityService](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) | `POST /api/v5/assistant` |
+| [01 · Tool Calling & Structured Output](docs/tutorial/01-tool-calling.md) | [`ToolCallingService`](src/main/java/dev/fintech/assistant/toolcalling/ToolCallingService.java) | `/api/v1/assistant` | Connect an LLM to Java tools and validate structured output. |
+| [02 · Conversational Memory](docs/tutorial/02-chat-memory.md) | [`MemoryService`](src/main/java/dev/fintech/assistant/memory/MemoryService.java) | `/api/v2/assistant` | Maintain isolated conversational context. |
+| [03 · RAG: manual retrieval](docs/tutorial/03-rag.md) | [`ManualRagService`](src/main/java/dev/fintech/assistant/rag/ManualRagService.java) | `/api/v3/assistant` | Retrieve policy passages explicitly before calling the LLM. |
+| [03 · RAG: Advisor](docs/tutorial/03-rag.md) | [`AdvisorRagService`](src/main/java/dev/fintech/assistant/rag/AdvisorRagService.java) | `/api/v3.1/assistant` | Delegate retrieval and augmentation to a Spring AI Advisor. |
+| [03 · RAG: tool-based retrieval](docs/tutorial/03-rag.md) | [`ToolBasedRagService`](src/main/java/dev/fintech/assistant/rag/ToolBasedRagService.java) | `/api/v3.2/assistant` | Let the LLM request policy retrieval as a tool. |
+| [04 · Deterministic Evaluation](docs/tutorial/04-ai-evaluation.md) | [`DeterministicEvaluationTest`](src/test/java/dev/fintech/assistant/evaluation/deterministic/DeterministicEvaluationTest.java) | `mvn -Dtest=DeterministicEvaluationTest -DrunEvals=true test` | Check expected answers, evidence and review flags with rules. |
+| [04 · Hybrid Evaluation / LLM-as-a-Judge](docs/tutorial/04-ai-evaluation.md) | [`HybridEvaluationTest`](src/test/java/dev/fintech/assistant/evaluation/hybrid/HybridEvaluationTest.java) | `mvn -Dtest=HybridEvaluationTest -DrunEvals=true test` | Combine deterministic checks with semantic judgment. |
+| [05 · AI Observability](docs/tutorial/05-observability.md) | [`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) | `/api/v5/assistant` | Inspect metrics, traces and model/tool interactions. |
 
-Chapter numbers follow the learning sequence. REST paths retain their original versions. V4 and V4.1 identify historical evaluation stages run with Maven, with no REST endpoints of their own.
+Every chapter includes a motivating problem, concepts, diagrams, implementation links, runnable exercises, debugging guidance and limitations.
 
-Every chapter includes a motivating problem, concepts, a diagram, implementation links, runnable exercises, debugging guidance and limitations.
-
-## Project structure
+## Repository structure
 
 ```text
-src/
-├── main/java/dev/fintech/assistant/
-│   ├── FintechApplication.java
-│   ├── api/                  AssistantController, AssistantRequest
-│   ├── toolcalling/          ToolCallingService
-│   ├── memory/               MemoryService
-│   ├── rag/                  ManualRagService, AdvisorRagService, ToolBasedRagService
-│   ├── observability/        ObservabilityService
-│   └── shared/               model/, ledger/, knowledge/
-├── main/resources/knowledge/
-└── test/java/dev/fintech/assistant/
-    ├── unit/
-    ├── integration/
-    └── evaluation/           EvaluationDataset, deterministic/, hybrid/
+fintech-ai-assistant/
+├── README.md / README.es.md
+├── pom.xml
+├── docs/
+│   ├── tutorial/      # Five bilingual chapters
+│   ├── diagrams/      # SVG diagrams
+│   └── LEARNING_LOG.md
+└── src/
+    ├── main/java/dev/fintech/assistant/
+    │   ├── FintechApplication.java
+    │   ├── api/                  AssistantController, AssistantRequest
+    │   ├── toolcalling/          ToolCallingService
+    │   ├── memory/               MemoryService
+    │   ├── rag/                  ManualRagService, AdvisorRagService, ToolBasedRagService
+    │   ├── observability/        ObservabilityService
+    │   └── shared/               model/, ledger/, knowledge/
+    ├── main/resources/knowledge/
+    └── test/java/dev/fintech/assistant/
+        ├── unit/
+        ├── integration/
+        └── evaluation/           EvaluationDataset, deterministic/, hybrid/
 ```
+
+AI implementations remain separate for easy comparison. Shared components include [`DemoLedger`](src/main/java/dev/fintech/assistant/shared/ledger/DemoLedger.java), [`TransactionTools`](src/main/java/dev/fintech/assistant/shared/ledger/TransactionTools.java) and [`PolicySearch`](src/main/java/dev/fintech/assistant/shared/knowledge/PolicySearch.java). Both evaluation suites reuse [`EvaluationDataset`](src/test/java/dev/fintech/assistant/evaluation/EvaluationDataset.java) and test the tool-based RAG implementation. The semantic judge lives in [`LlmJudge`](src/test/java/dev/fintech/assistant/evaluation/hybrid/LlmJudge.java).
 
 ## Quick start
 
