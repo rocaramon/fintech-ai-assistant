@@ -30,7 +30,7 @@ Si ya existe el contenedor usa docker start jaeger. Abre [Jaeger](http://localho
 
 Si prefieres ejecutar también el asistente en un contenedor, consulta el [laboratorio Docker](../labs/01-docker.es.md). Para esta unidad basta con iniciar el asistente según el inicio rápido.
 
-Para inspeccionar argumentos con datos sintéticos, añade a application.properties:
+Para inspeccionar argumentos con datos sintéticos, el proyecto ya incluye esta propiedad en application.properties:
 
 ```properties
 spring.ai.tools.observations.include-content=true
@@ -62,6 +62,25 @@ Abre Jaeger, selecciona el servicio fintech-ai-assistant y elimina cualquier fil
 
 Identifica las dos llamadas al modelo y la ejecución de la herramienta entre ellas. En una ejecución correcta observamos 4.6 s en total y 1.4 ms en la herramienta. La latencia se concentra en el modelo, pero nuestro problema es de exactitud.
 
+![Traza real de Tool Calling](../observability/screenshots/01-tool-calling-trace.png)
+
+**Cómo leer los spans de esta captura (2b2c464).** Una traza reúne todas las operaciones de una petición; un span es una operación individual con inicio, duración, atributos y relación con su padre. Cada fila representa un span y la barra horizontal indica cuándo ocurrió y cuánto duró. La sangría indica jerarquía, no llamadas independientes que debamos sumar.
+
+| Span | Qué representa | Duración observada |
+|---|---|---|
+| http post /api/v5/assistant | Petición HTTP raíz | 4.6 s |
+| fintech.ai.assistant.request | Observación personalizada del flujo Java | Casi toda la petición |
+| spring_ai chat_client | Orquestación de Spring AI | Incluye los spans hijos |
+| message_chat_memory | Advisor de memoria que envuelve la ejecución; no es solo tiempo de lectura de memoria | Incluye la ejecución interna |
+| call | Ciclo de llamadas al modelo y herramienta | Incluye los tres hijos |
+| chat qwen2.5:7b (1) | Primera llamada al modelo, que solicita la herramienta | 1.8 s |
+| http post | Transporte HTTP hacia Ollama, hijo de la llamada al modelo | 1.8 s |
+| tool_call search-transactions | Ejecución de la herramienta Java | 1.4 ms |
+| chat qwen2.5:7b (2) | Segunda llamada al modelo para elaborar la respuesta | 2.8 s |
+| http post | Transporte HTTP de la segunda llamada | 2.8 s |
+
+En la cabecera vemos 10 spans, profundidad 7 y un servicio instrumentado. GenAI calls: 6 no significa seis invocaciones al LLM: solo vemos dos spans chat del modelo. No sumes las barras padre e hijo, pues sus tiempos se solapan.
+
 ## 4. Inspeccionemos los argumentos
 
 Abre el span tool_call search-transactions y busca spring.ai.tool.call.arguments. En la ejecución fallida observamos:
@@ -77,6 +96,10 @@ Abre el span tool_call search-transactions y busca spring.ai.tool.call.arguments
   }
 }
 ```
+
+![Span con argumentos incorrectos](../observability/screenshots/03-tool-calling-invalid-arguments.png)
+
+En la captura 43f66f9, selecciona la fila tool_call search-transactions. En Details → Attributes, expande spring.ai.tool.call.arguments. El span duró 899 µs dentro de una traza de 3.6 s: una herramienta rápida puede recibir argumentos equivocados.
 
 El estado DECLINED es correcto, pero el modelo añadió un comercio que el cliente nunca pidió. Además, sort y limit están dentro de filter. Comparemos con la estructura esperada:
 
@@ -123,6 +146,10 @@ Repitamos también las variantes en español:
 | Busca mi compra más reciente con estado DECLINED y tipo PURCHASE, sin filtrar por comercio. | Correcto |
 | What was my last declined purchase? | Correcto (dos ejecuciones adicionales confirmadas) |
 
+![Argumentos de la ejecución correcta](../observability/screenshots/04-tool-calling-successful-execution.png)
+
+Esta captura corresponde a la misma traza 2b2c464 de la sección 3, ahora con el span de herramienta expandido. Compara los atributos con la captura anterior: merchant ya no aparece.
+
 En la traza inglesa desapareció merchant, aunque sort y limit seguían anidados. El modelo recuperó TX002. La pregunta explícita en español también funcionó: no podemos concluir que el inglés sea siempre mejor.
 
 ## 6. Delimitemos el problema con otra consulta
@@ -136,6 +163,10 @@ curl -sS -X POST http://localhost:8080/api/v5/assistant \
 ```
 
 En dos ejecuciones obtuvimos una comisión de 5 MXN por envío completado y recepción gratuita. En Jaeger, expande search-policies y localiza la operación de embedding. Compárala con search-transactions: ahora recuperamos políticas, no movimientos. Una traza completa duró 3.9 s.
+
+![Traza real de RAG mediante herramientas](../observability/screenshots/02-rag-execution-trace.png)
+
+La traza e1a195f contiene 12 spans y dura 3.9 s. La primera llamada al modelo tarda 960 ms; search-policies, 29.8 ms, incluye un embedding de 24.6 ms y su HTTP POST de 23.1 ms. La segunda llamada al modelo tarda 2.9 s. Los spans de embedding y HTTP son hijos de la recuperación, no tiempos adicionales que sumar.
 
 Como ejercicio adicional, prueba «¿Cuál es mi saldo actual?» con una conversación nueva. Su resultado aún no está validado.
 
