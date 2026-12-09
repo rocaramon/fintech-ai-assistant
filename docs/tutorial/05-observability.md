@@ -30,7 +30,7 @@ If the container already exists, use docker start jaeger. Open [Jaeger](http://l
 
 To containerize the assistant as well, follow the [Docker lab](../labs/01-docker.md). For this unit, the quick-start application is sufficient.
 
-To inspect arguments using synthetic data, add to application.properties:
+To inspect arguments using synthetic data, the project already includes this property in application.properties:
 
 ```properties
 spring.ai.tools.observations.include-content=true
@@ -62,6 +62,25 @@ Open Jaeger, select fintech-ai-assistant and clear any Span Name filter. Click F
 
 Identify the two model calls and the tool execution between them. In a successful execution we observed 4.6 s overall and 1.4 ms for the tool. Most latency is in the model, but our problem is accuracy.
 
+![Actual tool-calling trace](../observability/screenshots/01-tool-calling-trace.png)
+
+**How to read the spans in this screenshot (2b2c464).** A trace groups the operations of one request; a span is an individual operation with a start, duration, attributes and parent relationship. Each row represents a span, and its horizontal bar shows when it ran and how long it lasted. Indentation indicates hierarchy, not independent durations to add together.
+
+| Span | What it represents | Observed duration |
+|---|---|---|
+| http post /api/v5/assistant | Root HTTP request | 4.6 s |
+| fintech.ai.assistant.request | Custom Java workflow observation | Nearly the entire request |
+| spring_ai chat_client | Spring AI orchestration | Includes child spans |
+| message_chat_memory | Memory advisor wrapping execution; not just memory lookup time | Includes inner execution |
+| call | Model and tool execution loop | Includes three children |
+| chat qwen2.5:7b (1) | First model call requesting the tool | 1.8 s |
+| http post | HTTP transport to Ollama, child of model call | 1.8 s |
+| tool_call search-transactions | Java tool execution | 1.4 ms |
+| chat qwen2.5:7b (2) | Second model call to formulate the answer | 2.8 s |
+| http post | HTTP transport for the second call | 2.8 s |
+
+The header shows 10 spans, depth 7 and one instrumented service. GenAI calls: 6 does not mean six LLM invocations: only two model chat spans are visible. Do not add parent and child durations because they overlap.
+
 ## 4. Inspect the arguments
 
 Open the tool_call search-transactions span and locate spring.ai.tool.call.arguments. In the failing execution we observed:
@@ -77,6 +96,10 @@ Open the tool_call search-transactions span and locate spring.ai.tool.call.argum
   }
 }
 ```
+
+![Span with incorrect arguments](../observability/screenshots/03-tool-calling-invalid-arguments.png)
+
+In screenshot 43f66f9, select the tool_call search-transactions row. Under Details → Attributes, expand spring.ai.tool.call.arguments. The span took 899 µs within a 3.6 s trace: a fast tool can still receive incorrect arguments.
 
 DECLINED is correct, but the model added a merchant the customer never requested. It also nested sort and limit inside filter. Compare the expected structure:
 
@@ -123,6 +146,10 @@ Try the Spanish variants too:
 | Busca mi compra más reciente con estado DECLINED y tipo PURCHASE, sin filtrar por comercio. | Correct |
 | What was my last declined purchase? | Correct (two additional executions confirmed) |
 
+![Arguments from the successful execution](../observability/screenshots/04-tool-calling-successful-execution.png)
+
+This screenshot shows the same trace 2b2c464 from section 3, now with the tool span expanded. Compare its attributes with the previous screenshot: merchant is absent.
+
 The English trace omitted merchant, but sort and limit remained nested. The model retrieved TX002. The explicit Spanish question also worked: we cannot conclude English is always better.
 
 ## 6. Narrow the problem with another query
@@ -136,6 +163,10 @@ curl -sS -X POST http://localhost:8080/api/v5/assistant \
 ```
 
 Two executions returned the MXN 5 fee for completed outgoing transfers and free incoming transfers. In Jaeger, expand search-policies and locate the embedding operation. Compare with search-transactions: we now retrieve policies rather than transactions. One complete trace lasted 3.9 s.
+
+![Actual tool-based RAG trace](../observability/screenshots/02-rag-execution-trace.png)
+
+Trace e1a195f contains 12 spans and lasts 3.9 s. The first model call takes 960 ms; search-policies takes 29.8 ms, including a 24.6 ms embedding and its 23.1 ms HTTP POST. The second model call takes 2.9 s. Embedding and HTTP spans are nested retrieval operations, not additional durations to add.
 
 As an additional exercise, ask “¿Cuál es mi saldo actual?” (What is my current balance?) in a fresh conversation. Its result has not yet been validated.
 
