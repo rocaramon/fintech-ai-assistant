@@ -74,9 +74,15 @@ V4 and V4.1 are historical evaluation milestone labels, not REST endpoints.
 #### Unit 05 · [AI Observability](docs/tutorial/05-observability.md)
 *Understand and diagnose assistant behavior.*
 
-**Why did it fail to find my latest declined purchase?** Investigate the intermittent failure observed during evaluation: compare actual tool arguments, tool results and final output in Jaeger. The original root cause was not established.
+**Why did it fail to find my latest declined purchase?** Investigate the intermittent failure observed during evaluation: compare actual tool arguments, tool results and final output in Jaeger. We reproduced the failure and identified an incorrect merchant filter; the original root cause remains unconfirmed.
 
 [`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) · POST `/api/v5/assistant`
+
+## Engineering Labs
+
+[Lab 01 · Docker & Containerization](docs/labs/01-docker.md)
+
+Optional infrastructure lab, separate from the main Applied AI learning path.
 
 ## Repository structure
 
