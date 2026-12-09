@@ -74,9 +74,15 @@ V4 y V4.1 son identificadores históricos de las evaluaciones, no endpoints REST
 #### Unidad 05 · [AI Observability](docs/tutorial/05-observability.es.md)
 *Comprender y diagnosticar el comportamiento del asistente.*
 
-**¿Por qué no encontró mi última compra rechazada?** Investiga el fallo intermitente observado durante las evaluaciones: compara argumentos reales, resultado de la herramienta y respuesta final en Jaeger. No se confirmó la causa raíz original.
+**¿Por qué no encontró mi última compra rechazada?** Investiga el fallo intermitente observado durante las evaluaciones: compara argumentos reales, resultado de la herramienta y respuesta final en Jaeger. Reproducimos el fallo e identificamos un filtro de comercio incorrecto; la causa raíz original sigue sin confirmarse.
 
 [`ObservabilityService`](src/main/java/dev/fintech/assistant/observability/ObservabilityService.java) · POST `/api/v5/assistant`
+
+## Engineering Labs
+
+[Lab 01 · Docker & Containerization](docs/labs/01-docker.es.md)
+
+Laboratorio opcional de infraestructura, separado de la ruta principal de Applied AI.
 
 ## Organización del repositorio
 
